@@ -185,6 +185,45 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
   assertBool("火山 4 档独立", ["small", "medium", "large", "max"].every((t) => ids.includes(`ark-plan-${t}`)));
 }
 
+// ============ F1. 真实画像 197B 缓存主导档（Quick Setup 第七档）============
+{
+  // 真实编码 agent 半月实测（2025-11-18~12-03 ×2 推算）：输入未命中 6,800M + 缓存读取 190,000M、输出 378M
+  // 等效换算：输入总量 196,800M、缓存命中率 190000/196800 ≈ 96.54%
+  const real = { monthlyInputM: 196800, monthlyOutputM: 378, cacheHitRate: 190000 / 196800, timePattern: "uniform" };
+  const lanesR = computeLanes(data, real, defaultToggles);
+  const cnyR = data.cnyPerUsd;
+  const toCny = (l) => l.nativeCurrency === "CNY" ? l.nativeCost : l.monthlyUSD * cnyR;
+
+  // 官方 24h 加权独奏 ≈ ¥14,631（用户拍板 ±1%；实测 ¥14,641，偏差 0.07%）
+  const offR = lanesR.find((l) => l.laneId === "official-payg");
+  check("197B 官方独奏 ≈¥14,631（±1%）", toCny(offR), 14631, 0.01);
+  // 手工复核：hit 190000×0.0242+miss 6800×1.208+out 378×4.833 = 4598+8214+1827 = ¥14,639
+  check("197B 官方手算复核 ¥14,639", toCny(offR), 14639, 0.005);
+
+  // deeprelay PAYG/flat 成本畸高——缓存按全价输入计（96.5% 输入全价，比官方贵 4.4 倍+）
+  const drPayg = lanesR.find((l) => l.laneId === "deeprelay-payg");
+  const drPlus = lanesR.find((l) => l.laneId === "deeprelay-plus");
+  assertBool("197B deeprelay-flat 比 PAYG 畸高（缓存按全价输入扣）", drPlus.monthlyUSD > drPayg.monthlyUSD * 5);
+  // deeprelay 缓存口径事实：PAYG 有缓存价并不畸高；但 flat 套餐内缓存按全价输入扣，成本是 PAYG 的 ~16 倍、官方的 ~7 倍
+  assertBool("197B deeprelay-flat 独奏为官方 5 倍以上（缓存全价口径畸高）", drPlus.monthlyUSD > offR.monthlyUSD * 5);
+
+  // CrowLLM 折扣渠道独奏极便宜（批发价 × 缓存主导混合）——断言其独奏远低于官方（不锁死绝对值，因 API 价格浮动）
+  const cwPayg = lanesR.find((l) => l.laneId === "crowllm-payg");
+  assertBool("197B CrowLLM PAYG 独奏远低于官方（<5%）", cwPayg.monthlyUSD < offR.monthlyUSD * 0.05);
+
+  // 百炼/火山/OpenCode/Experiential 订阅 lane 在此量级全部出局或仅作瀑布头部——不会独奏夺冠
+  const subLaneIds = lanesR.filter((l) => l.kind === "subscription" && l.family !== "crowllm").map((l) => l.laneId);
+  const soloChampion = lanesR.filter((l) => !l.infeasible && !l.reference && !l.batchExcluded && !l.blocked)[0];
+  assertBool("197B 非 crowllm 订阅 lane 不拿独奏冠军", !subLaneIds.includes(soloChampion.laneId));
+  // 百炼 4 档 + 火山 4 档在 197B 均独奏不可行（量级远超配额）
+  for (const id of ["bailian-tp-lite", "bailian-tp-pro", "ark-plan-small", "ark-plan-max"]) {
+    assertBool(`197B ${id} 独奏不可行`, lanesR.find((l) => l.laneId === id).infeasible === true);
+  }
+  // 瀑布组合冠军应为 crowllm 系（容量足以吃下整个 197B 量级）
+  const { plans: plansR } = computePlans(data, real, defaultToggles, null);
+  assertBool("197B 瀑布冠军为 crowllm 系（容量足以承接）", plansR[0].title.includes("CrowLLM"));
+}
+
 // ============ F2. 瀑布卡片文案结构（UX 修正回归保护）============
 {
   // 单段退化场景：allocation 单段且 free-pool → 卡片应显示「独自承接全部用量」

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T03:56:43.559Z",
+  "generatedAt": "2026-12-03T04:06:55.319Z",
   "cnyPerUsd": 7.3,
   "cnySourceNote": "DATA-SPEC.md 约定汇率，仅用于人民币渠道换算对比",
   "providers": [
@@ -293,7 +293,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://apis.opengateway.ai/v1/models",
-      "fetchedAt": "2026-12-03T03:56:41.896Z"
+      "fetchedAt": "2026-12-03T04:06:54.330Z"
     },
     {
       "rowId": "opengateway-ultrafast",
@@ -305,19 +305,19 @@
         "kind": "time-window",
         "note": "分时段（KST 韩国时间）：00:00-10:00 每天+周末全天 −70%（$0.09/$0.36）；工作日 10-13、15-19 点 −30%（$0.21/$0.84）；工作日 13-15、19-24 点 −50%（$0.15/$0.60）。API 实时返回当前生效价与下一时段价（pricing.next）",
         "current": {
-          "input": 0.21,
-          "cachedInput": 0.0042,
-          "output": 0.84,
-          "discountPercent": 30,
-          "until": "2026-12-03T04:00:00Z"
-        },
-        "next": {
           "input": 0.15,
           "cachedInput": 0.003,
           "output": 0.6,
           "discountPercent": 50,
-          "at": "2026-12-03T04:00:00Z",
           "until": "2026-12-03T06:00:00Z"
+        },
+        "next": {
+          "input": 0.21,
+          "cachedInput": 0.0042,
+          "output": 0.84,
+          "discountPercent": 30,
+          "at": "2026-12-03T06:00:00Z",
+          "until": "2026-12-03T10:00:00Z"
         },
         "schedule": {
           "off70": {
@@ -349,7 +349,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://apis.opengateway.ai/v1/models",
-      "fetchedAt": "2026-12-03T03:56:41.896Z"
+      "fetchedAt": "2026-12-03T04:06:54.330Z"
     },
     {
       "rowId": "opencode-payg",
@@ -376,7 +376,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://console.opencode.ai/models",
-      "fetchedAt": "2026-12-03T03:56:41.981Z"
+      "fetchedAt": "2026-12-03T04:06:53.320Z"
     },
     {
       "rowId": "deeprelay",
@@ -421,7 +421,7 @@
       "warnings": [],
       "source": "html",
       "sourceUrl": "https://deeprelay.ai/models/deeprelay/deepseek-v4.1-flash",
-      "fetchedAt": "2026-12-03T03:56:39.869Z"
+      "fetchedAt": "2026-12-03T04:06:51.327Z"
     },
     {
       "rowId": "deeprelay-fast",
@@ -502,7 +502,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://uncensoredlabs.dev/models/deepseek-v4.1-flash-fast",
-      "fetchedAt": "2026-12-03T03:56:40.139Z"
+      "fetchedAt": "2026-12-03T04:06:52.201Z"
     },
     {
       "rowId": "uncensored-standard",
@@ -542,11 +542,11 @@
         "pro"
       ],
       "perf": {
-        "tps": 106.32,
-        "ttftSec": 13.173,
-        "successRate": 91.59,
-        "latencySec": 21.834,
-        "requestCount24h": 183775,
+        "tps": 104.94,
+        "ttftSec": 13.35,
+        "successRate": 91.36,
+        "latencySec": 21.925,
+        "requestCount24h": 179928,
         "source": "crowllm /api/perf-metrics/summary（24h）",
         "measuredAt": "2026-12-03"
       },
@@ -556,7 +556,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://crowllm.com/api/pricing",
-      "fetchedAt": "2026-12-03T03:56:40.158Z"
+      "fetchedAt": "2026-12-03T04:06:52.360Z"
     },
     {
       "fetchedAt": "2026-12-03T01:00:00Z",
@@ -602,11 +602,11 @@
         "pro"
       ],
       "perf": {
-        "tps": 98.62,
-        "ttftSec": 6.767,
-        "successRate": 96.62,
-        "latencySec": 13.067,
-        "requestCount24h": 26210,
+        "tps": 98.52,
+        "ttftSec": 6.774,
+        "successRate": 96.64,
+        "latencySec": 13.132,
+        "requestCount24h": 26252,
         "source": "crowllm /api/perf-metrics/summary（24h）",
         "measuredAt": "2026-12-03"
       },
@@ -614,7 +614,7 @@
       "warnings": [],
       "source": "api",
       "sourceUrl": "https://crowllm.com/api/pricing",
-      "fetchedAt": "2026-12-03T03:56:40.158Z"
+      "fetchedAt": "2026-12-03T04:06:52.360Z"
     },
     {
       "rowId": "experiential",
@@ -676,7 +676,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://platform.experientiallabs.ai/models/deepseek-v4.1-flash-1017",
-      "fetchedAt": "2026-12-03T03:56:43.546Z"
+      "fetchedAt": "2026-12-03T04:06:51.699Z"
     }
   ],
   "plans": [

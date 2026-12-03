@@ -6,12 +6,163 @@
 
 import type { ProvidersData, RateSet, Row } from "./types";
 
+export type TimePattern = "uniform" | "workday" | "night" | "custom";
+
 export interface CalcInput {
   monthlyInputM: number; // 月输入 tokens（百万）
   monthlyOutputM: number; // 月输出 tokens（百万）
   cacheHitRate: number; // 缓存命中率 0-1（按输入 tokens 计）
-  peakShare: number; // 峰值用量占比 0-1（工作日白天）
-  nightShare: number; // 夜间占比 0-1（工作日夜间）
+  timePattern: TimePattern; // 用量时间分布：24h 均匀 / 仅工作时间 / 仅夜间 / 自定义
+  customPeakShare?: number; // custom 模式下落在"峰值型时段"的占比（官方 9-12+14-18 工作日口径）0-1
+}
+
+// —— 积分式时间分布引擎 ——
+// 把一周 168 小时按小时离散；每种时间分布给出小时权重；每个渠道按自己的峰谷窗口映射到计费桶
+// 时间基准：官方/deeprelay/百炼/硅基 = 北京时间（UTC+8）；OpenGateway = KST（UTC+9，比北京快 1 小时）
+// 为简化，所有分布预设按北京时间定义，ogw 在查询时 +1h 平移
+
+const HOURS_IN_WEEK = 168;
+
+// 时间分布权重：返回长度 168 的数组（周一 0 点起，北京时间），总和 = 1
+export function patternWeights(pattern: TimePattern, customPeakShare = 0.6): number[] {
+  const w = new Array<number>(HOURS_IN_WEEK).fill(0);
+  const isWeekday = (h: number) => Math.floor(h / 24) < 5;
+  if (pattern === "uniform") {
+    for (let h = 0; h < HOURS_IN_WEEK; h++) w[h] = 1 / HOURS_IN_WEEK;
+    return w;
+  }
+  if (pattern === "workday") {
+    // 仅工作时间：工作日 9-18 点（每天 9h，共 45h）均匀
+    let count = 0;
+    for (let h = 0; h < HOURS_IN_WEEK; h++) {
+      if (isWeekday(h) && h % 24 >= 9 && h % 24 < 18) { w[h] = 1; count++; }
+    }
+    return w.map((x) => x / count);
+  }
+  if (pattern === "night") {
+    // 仅夜间：每天 22-08 点（每天 10h，共 70h）均匀
+    let count = 0;
+    for (let h = 0; h < HOURS_IN_WEEK; h++) {
+      const hr = h % 24;
+      if (hr >= 22 || hr < 8) { w[h] = 1; count++; }
+    }
+    return w.map((x) => x / count);
+  }
+  // custom：峰值占比 p 摊到工作日 9-12+14-18（35h），其余 (1-p) 摊到剩下 133h
+  const p = Math.min(1, Math.max(0, customPeakShare));
+  let peakCount = 0, offCount = 0;
+  for (let h = 0; h < HOURS_IN_WEEK; h++) {
+    const hr = h % 24;
+    const isPeak = isWeekday(h) && ((hr >= 9 && hr < 12) || (hr >= 14 && hr < 18));
+    if (isPeak) { w[h] = 1; peakCount++; } else { offCount++; }
+  }
+  return w.map((x, h) => (x === 1 ? p / peakCount : (1 - p) / offCount));
+}
+
+// 渠道计费桶映射：给定北京时间小时，返回该小时的费率乘数类型
+// bucket 类型由各渠道自己定义；此函数返回每周各小时的权重在该渠道各 bucket 的分布
+export interface ChannelWindowDef {
+  // 输入: 北京时间小时（0-167，周一 0 点起）; 输出: bucket key
+  bucketOf: (hourOfWeek: number) => string;
+  bucketRate: Record<string, RateSet>; // 每 bucket 的费率
+}
+
+// 渠道有效费率：按时间分布加权平均出 hit/miss/output 的有效单价（按百万 tokens）
+export function effectiveRates(weights: number[], def: ChannelWindowDef, hourShift = 0): { input: number; cachedInput: number; output: number } {
+  const acc: Record<string, { input: number; cached: number; output: number; w: number }> = {};
+  for (let h = 0; h < HOURS_IN_WEEK; h++) {
+    if (weights[h] === 0) continue;
+    const shifted = (h + hourShift + HOURS_IN_WEEK) % HOURS_IN_WEEK;
+    const bucket = def.bucketOf(shifted);
+    const rates = def.bucketRate[bucket];
+    const cachedRate = rates.cachedInput != null ? rates.cachedInput : rates.input;
+    const a = (acc[bucket] ??= { input: 0, cached: 0, output: 0, w: 0 });
+    a.input += rates.input * weights[h];
+    a.cached += cachedRate * weights[h];
+    a.output += rates.output * weights[h];
+    a.w += weights[h];
+  }
+  let input = 0, cached = 0, output = 0;
+  for (const b of Object.values(acc)) {
+    input += b.input;
+    cached += b.cached;
+    output += b.output;
+  }
+  return { input: r4(input), cachedInput: r4(cached), output: r4(output) };
+}
+
+// 各 bucket 权重分布（用于"每渠道实际被套用的峰:闲权重"审计展示）
+export function bucketShare(weights: number[], def: ChannelWindowDef, hourShift = 0): Record<string, number> {
+  const acc: Record<string, number> = {};
+  for (let h = 0; h < HOURS_IN_WEEK; h++) {
+    if (weights[h] === 0) continue;
+    const shifted = (h + hourShift + HOURS_IN_WEEK) % HOURS_IN_WEEK;
+    const bucket = def.bucketOf(shifted);
+    acc[bucket] = (acc[bucket] ?? 0) + weights[h];
+  }
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(acc)) out[k] = r4(v);
+  return out;
+}
+
+const isWeekdayHour = (h: number) => Math.floor(h / 24) < 5;
+
+// 官方/deeprelay 窗口定义（北京时间）：峰值 = 工作日 9-12+14-18；其余（含周末）闲时
+export function officialWindowDef(row: Row): ChannelWindowDef {
+  const p = row.pricing as Extract<typeof row.pricing, { kind: "time-window" }>;
+  return {
+    bucketOf: (h) => {
+      const hr = h % 24;
+      const peak = isWeekdayHour(h) && ((hr >= 9 && hr < 12) || (hr >= 14 && hr < 18));
+      return peak ? "peak" : "offpeak";
+    },
+    bucketRate: {
+      peak: p.buckets!.workdayDay,
+      offpeak: p.buckets!.workdayNight, // 官方闲时价 = 夜间价（周末同价，数据已验证一致）
+    },
+  };
+}
+
+// 百炼/硅基窗口定义（北京时间）：闲时 = 每天凌晨 2-8；其余峰值（含周末全天）
+export function bailianWindowDef(row: Row): ChannelWindowDef {
+  const p = row.pricing as Extract<typeof row.pricing, { kind: "time-window" }>;
+  return {
+    bucketOf: (h) => {
+      const hr = h % 24;
+      return hr >= 2 && hr < 8 ? "offpeak" : "peak";
+    },
+    bucketRate: {
+      peak: p.buckets!.workdayDay,
+      offpeak: p.buckets!.workdayNight,
+    },
+  };
+}
+
+// OpenGateway UltraFast 窗口定义（KST）：调用时 hourShift=+1（北京→KST 快 1 小时，即同一时刻 KST 小时数 +1）
+export function ogwUltraWindowDef(row: Row): ChannelWindowDef {
+  const p = row.pricing as Extract<typeof row.pricing, { kind: "time-window" }>;
+  const s = p.schedule!;
+  return {
+    bucketOf: (h) => {
+      const hr = h % 24;
+      if (!isWeekdayHour(h)) return "off70"; // 周末全天 −70%
+      if (hr < 10) return "off70"; // 工作日 0-10 −70%
+      if ((hr >= 10 && hr < 13) || (hr >= 15 && hr < 19)) return "disc30";
+      return "disc50"; // 13-15、19-24
+    },
+    bucketRate: { off70: s.off70, disc30: s.disc30, disc50: s.disc50 },
+  };
+}
+
+// 百炼 Token Plan 夜间五折窗口：22-08 每天 → 折扣乘数加权（用于成本而非容量）
+export function nightDiscountFactor(weights: number[]): number {
+  // 返回平均费率乘数：夜间小时 ×0.5，其余 ×1
+  let nightW = 0;
+  for (let h = 0; h < HOURS_IN_WEEK; h++) {
+    const hr = h % 24;
+    if (hr >= 22 || hr < 8) nightW += weights[h];
+  }
+  return r4(1 - 0.5 * nightW);
 }
 
 export type Purpose = "interactive" | "batch";
@@ -92,46 +243,6 @@ export interface PlanOption {
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const r4 = (v: number) => Math.round(v * 10000) / 10000;
 
-function splitBuckets(input: CalcInput) {
-  const { monthlyInputM, monthlyOutputM, cacheHitRate, peakShare, nightShare } = input;
-  const weekendShare = Math.max(0, 1 - peakShare - nightShare);
-  const mk = (share: number) => ({
-    inputM: monthlyInputM * share,
-    outputM: monthlyOutputM * share,
-    hitM: monthlyInputM * share * cacheHitRate,
-    missM: monthlyInputM * share * (1 - cacheHitRate),
-  });
-  return {
-    day: mk(peakShare),
-    night: mk(nightShare),
-    weekend: mk(weekendShare),
-    weekendShare,
-  };
-}
-
-function bucketCost(b: { hitM: number; missM: number; outputM: number }, rates: RateSet) {
-  const cachePrice = rates.cachedInput ?? rates.input;
-  return r4(b.hitM * cachePrice + b.missM * rates.input + b.outputM * rates.output);
-}
-
-function constantCost(input: CalcInput, rates: RateSet, multiplier = 1) {
-  const hitM = input.monthlyInputM * input.cacheHitRate;
-  const missM = input.monthlyInputM * (1 - input.cacheHitRate);
-  const cachePrice = rates.cachedInput ?? rates.input;
-  return r4((hitM * cachePrice + missM * rates.input + input.monthlyOutputM * rates.output) * multiplier);
-}
-
-function timeWindowCost(input: CalcInput, row: Row) {
-  const buckets = splitBuckets(input);
-  const p = row.pricing;
-  if (p.kind !== "time-window" || !p.buckets) return null;
-  return r4(
-    bucketCost(buckets.day, p.buckets.workdayDay) +
-    bucketCost(buckets.night, p.buckets.workdayNight) +
-    bucketCost(buckets.weekend, p.buckets.weekend)
-  );
-}
-
 type LaneDraft = Omit<LaneResult, "notes" | "assumptions" | "warnings" | "breakdown" | "monthlyUSD"> &
   Partial<Pick<LaneResult, "notes" | "assumptions" | "warnings" | "breakdown">> & { monthlyUSD: number };
 
@@ -142,10 +253,30 @@ function lane(partial: LaneDraft): LaneResult {
 const rowById = (data: ProvidersData, id: string) => data.rows.find((r) => r.rowId === id)!;
 const planById = (data: ProvidersData, id: string) => data.plans.find((p) => p.id === id)!;
 
+
+function constantCost(input: CalcInput, rates: RateSet, multiplier = 1) {
+  const hitM = input.monthlyInputM * input.cacheHitRate;
+  const missM = input.monthlyInputM * (1 - input.cacheHitRate);
+  const cachePrice = rates.cachedInput ?? rates.input;
+  return r4((hitM * cachePrice + missM * rates.input + input.monthlyOutputM * rates.output) * multiplier);
+}
+
+function costWithWindow(input: CalcInput, weights: number[], def: ChannelWindowDef, hourShift = 0) {
+  const rates = effectiveRates(weights, def, hourShift);
+  const hitM = input.monthlyInputM * input.cacheHitRate;
+  const missM = input.monthlyInputM * (1 - input.cacheHitRate);
+  return r4(hitM * rates.cachedInput + missM * rates.input + input.monthlyOutputM * rates.output);
+}
+
+function ratesWithWindow(input: CalcInput, weights: number[], def: ChannelWindowDef, hourShift = 0) {
+  return effectiveRates(weights, def, hourShift);
+}
+
 // ============ 平铺竞争：生成全部 lane ============
 export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles): LaneResult[] {
   const lanes: LaneResult[] = [];
   const cny = data.cnyPerUsd;
+  const weights = patternWeights(input.timePattern, input.customPeakShare ?? 0.6);
   const totalTokensM = input.monthlyInputM + input.monthlyOutputM;
   const effMult = t.crowllmBonus ? 0.5 : 1;
   const INTERACTIVE_NOTE = "服务条款限制：仅限交互式编码/智能体流量";
@@ -153,8 +284,10 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
   // ---------- 官方 DeepSeek PAYG ----------
   {
     const row = rowById(data, "deepseek-official");
-    const costCny = timeWindowCost(input, row)!;
+    const costCny = costWithWindow(input, weights, officialWindowDef(row));
     const usd = costCny / cny;
+    const share = bucketShare(weights, officialWindowDef(row));
+    const r8 = ratesWithWindow(input, weights, officialWindowDef(row));
     lanes.push(lane({
       laneId: "official-payg", laneLabel: "官方 PAYG", providerId: "deepseek-official",
       family: "official", kind: "payg",
@@ -162,6 +295,7 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
       breakdown: { subscriptionFee: 0, includedUsage: 0, paygCost: usd, excessCost: 0 },
       notes: [
         "人民币计价（中文官方页为权威口径）：输入 ¥2/¥1、缓存 ¥0.04/¥0.02、输出 ¥8/¥4（峰/闲）",
+        `按你的时间分布实际权重：峰 ${(share.peak * 100).toFixed(1)}% : 闲 ${((share.offpeak ?? 0) * 100).toFixed(1)}% → 有效价 输入 ¥${r8.input}/缓存 ¥${r8.cachedInput}/输出 ¥${r8.output}`,
         "峰值 = 北京时间工作日 9:00-12:00 + 14:00-18:00；周末+法定节假日全天闲时",
         `汇率 ${cny}（推断/约定）`,
       ],
@@ -176,14 +310,15 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
     ["siliconflow-payg", "siliconflow-payg", "硅基流动按量（参照）", "siliconflow"],
   ] as const) {
     const row = rowById(data, rowId);
-    const costCny = timeWindowCost(input, row)!;
+    const costCny = costWithWindow(input, weights, bailianWindowDef(row));
     const usd = costCny / cny;
+    const shareRef = bucketShare(weights, bailianWindowDef(row));
     lanes.push(lane({
       laneId, laneLabel: label, providerId: prov,
       family: prov, kind: "payg",
       monthlyUSD: usd, nativeCurrency: "CNY", nativeCost: r2(costCny),
       breakdown: { subscriptionFee: 0, includedUsage: 0, paygCost: usd, excessCost: 0 },
-      notes: ["北京时间凌晨 2-8 点闲时；周末不半价", `汇率 ${cny}（推断/约定）`],
+      notes: [`按你的时间分布实际权重：峰 ${(shareRef.peak * 100).toFixed(1)}% : 闲 ${((shareRef.offpeak ?? 0) * 100).toFixed(1)}%（闲时 = 每天凌晨 2-8，周末不半价）`, `汇率 ${cny}（推断/约定）`],
       reference: true,
       segments: { fixedFeeUsd: 0, seg0CapacityM: null, overflowNativeRate: null, paygRate: totalTokensM > 0 ? usd / totalTokensM : 0, hasOverflow: true },
     }));
@@ -306,26 +441,21 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
   }
   {
     const row = rowById(data, "opengateway-ultrafast");
-    const p = row.pricing as Extract<typeof row.pricing, { kind: "time-window" }>;
-    const s = p.schedule!;
-    const buckets = splitBuckets(input);
-    const avgDay: RateSet = {
-      input: (s.disc30.input + s.disc50.input) / 2,
-      cachedInput: ((s.disc30.cachedInput ?? s.disc30.input) + (s.disc50.cachedInput ?? s.disc50.input)) / 2,
-      output: (s.disc30.output + s.disc50.output) / 2,
-    };
-    const cost = r4(
-      bucketCost(buckets.day, avgDay) +
-      bucketCost(buckets.night, s.off70) +
-      bucketCost(buckets.weekend, s.off70)
-    );
+    const defU = ogwUltraWindowDef(row);
+    // 输入权重按北京时间；KST = 北京+1，即同一小时在 KST 是 h+1 → 查询时 +1 平移
+    const cost = costWithWindow(input, weights, defU, 1);
+    const shareU = bucketShare(weights, defU, 1);
+    const rU = effectiveRates(weights, defU, 1);
     lanes.push(lane({
       laneId: "ogw-ultrafast", laneLabel: "OpenGateway UltraFast", providerId: "opengateway",
       family: "ogw", kind: "payg",
       monthlyUSD: cost, nativeCurrency: "USD", nativeCost: cost,
       breakdown: { subscriptionFee: 0, includedUsage: 0, paygCost: cost, excessCost: 0 },
-      notes: ["KST 分时段 −30%/−50%/−70%", "有 per-key 并发限制"],
-      assumptions: ["工作日白天两档各半加权", "夜间用量近似全落 −70% 窗口"],
+      notes: [
+        `按你的时间分布实际权重（KST 窗口）：−70% 时段 ${(shareU.off70 * 100).toFixed(1)}% / −50% ${(shareU.disc50 * 100).toFixed(1)}% / −30% ${(shareU.disc30 * 100).toFixed(1)}% → 有效价 输入 $${rU.input}/缓存 $${rU.cachedInput}/输出 $${rU.output}`,
+        "KST 分时段 −30%/−50%/−70%（比北京时间快 1 小时，已换算）",
+        "有 per-key 并发限制",
+      ],
       warnings: ["max_output 仅 64K", "速度未公开"],
       segments: { fixedFeeUsd: 0, seg0CapacityM: null, overflowNativeRate: null, paygRate: totalTokensM > 0 ? cost / totalTokensM : 0, hasOverflow: true },
     }));
@@ -385,18 +515,23 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
   // ---------- deeprelay PAYG + Base / Plus ----------
   {
     const row = rowById(data, "deeprelay");
-    const paygCost = timeWindowCost(input, row)!;
+    const defD = officialWindowDef(row);
+    const paygCost = costWithWindow(input, weights, defD);
+    const shareD = bucketShare(weights, defD);
+    const rD = effectiveRates(weights, defD);
     lanes.push(lane({
       laneId: "deeprelay-payg", laneLabel: "deeprelay PAYG", providerId: "deeprelay",
       family: "deeprelay", kind: "payg",
       monthlyUSD: paygCost, nativeCurrency: "USD", nativeCost: paygCost,
       breakdown: { subscriptionFee: 0, includedUsage: 0, paygCost, excessCost: 0 },
-      notes: ["226 tok/s · TTFT 2.0s", "唯一三源权重核验"],
+      notes: [
+        `按你的时间分布实际权重：峰 ${(shareD.peak * 100).toFixed(1)}% : 闲 ${((shareD.offpeak ?? 0) * 100).toFixed(1)}% → 有效价 输入 $${rD.input}/输出 $${rD.output}`,
+        "226 tok/s · TTFT 2.0s",
+        "唯一三源权重核验",
+      ],
       segments: { fixedFeeUsd: 0, seg0CapacityM: null, overflowNativeRate: null, paygRate: totalTokensM > 0 ? paygCost / totalTokensM : 0, hasOverflow: true },
     }));
     const plan = planById(data, "deeprelay-flat");
-    const buckets = splitBuckets(input);
-    const p = row.pricing as Extract<typeof row.pricing, { kind: "time-window" }>;
     for (const tier of plan.tiers) {
       const fee = tier.monthlyFee as number;
       const inCapM = tier.allowanceInputM as number;
@@ -404,14 +539,9 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
       const inputUnits = input.monthlyInputM;
       const inExcessM = Math.max(0, inputUnits - inCapM);
       const outExcessM = Math.max(0, input.monthlyOutputM - outCapM);
-      const inCostFull =
-        (buckets.day.hitM + buckets.day.missM) * p.buckets!.workdayDay.input +
-        (buckets.night.hitM + buckets.night.missM) * p.buckets!.workdayNight.input +
-        (buckets.weekend.hitM + buckets.weekend.missM) * p.buckets!.weekend.input;
-      const outCostFull =
-        buckets.day.outputM * p.buckets!.workdayDay.output +
-        buckets.night.outputM * p.buckets!.workdayNight.output +
-        buckets.weekend.outputM * p.buckets!.weekend.output;
+      // 套餐内缓存命中按全价输入扣（hit+miss 同价）：用时间加权有效价
+      const inCostFull = inputUnits * rD.input;
+      const outCostFull = input.monthlyOutputM * rD.output;
       const inExcessCost = inCostFull * (inExcessM / Math.max(1, inputUnits));
       const outExcessCost = outCostFull * (outExcessM / Math.max(1, input.monthlyOutputM));
       const excess = r4(inExcessCost + outExcessCost);

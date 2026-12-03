@@ -21,7 +21,7 @@ const laneCost = (lanes, id) => lanes.find((x) => x.laneId === id).monthlyUSD;
 const mk = (totalB) => ({
   monthlyInputM: Math.round(totalB * 1000 * 10 / 11 * 10) / 10,
   monthlyOutputM: Math.round(totalB * 1000 / 11 * 10) / 10,
-  cacheHitRate: 0.7, peakShare: 0.5, nightShare: 0.2,
+  cacheHitRate: 0.7, timePattern: "uniform",
 });
 const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = mk(200);
 
@@ -42,6 +42,50 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
   // max 容量: 500,000 ÷ 240 = 2083.33M
   const max = lanes.find((l) => l.laneId === "ark-plan-max");
   check("ark max 容量 2083M", max.segments.seg0CapacityM, 2083.33, 0.01);
+}
+
+// ============ A2. 用量时间分布（24h 均匀基准）============
+{
+  const { patternWeights, effectiveRates, bucketShare, officialWindowDef, bailianWindowDef, ogwUltraWindowDef, nightDiscountFactor } = await import("../src/lib/calculator.ts");
+  const w = patternWeights("uniform");
+  const off = data.rows.find((r) => r.rowId === "deepseek-official");
+  const bl = data.rows.find((r) => r.rowId === "bailian-payg");
+  const ogw = data.rows.find((r) => r.rowId === "opengateway-ultrafast");
+
+  // —— 用户拍板断言 ——
+  // 官方 24h 均匀：峰值 35h/168h = 20.83%，闲时 79.17%
+  const shareOff = bucketShare(w, officialWindowDef(off));
+  check("官方均匀峰值占比 20.83%", shareOff.peak, 0.2083, 0.005);
+  // 有效输入价 = 0.208×¥2 + 0.792×¥1 ≈ ¥1.208/M
+  const rOff = effectiveRates(w, officialWindowDef(off));
+  check("官方均匀有效输入价 ¥1.208/M", rOff.input, 1.208, 0.005);
+  check("官方均匀有效缓存价 ¥0.0242/M", rOff.cachedInput, 0.0242, 0.005);
+  check("官方均匀有效输出价 ¥4.833/M", rOff.output, 4.833, 0.005);
+  // 百炼按量 = 0.75×¥2 + 0.25×¥1 = ¥1.75/M
+  const rBl = effectiveRates(w, bailianWindowDef(bl));
+  check("百炼均匀有效输入价 ¥1.75/M", rBl.input, 1.75, 0.005);
+  const shareBl = bucketShare(w, bailianWindowDef(bl));
+  check("百炼均匀峰:闲 = 75:25", shareBl.peak, 0.75, 0.005);
+  // OpenGateway UltraFast（KST）：周末 48h + 工作日 0-10 的 50h(北京时区平移后略有移动但总量不变) = off70 占比
+  const shareU = bucketShare(w, ogwUltraWindowDef(ogw), 1);
+  check("UltraFast 均匀 −70% 时段占比 58.3%", shareU.off70, 0.5833, 0.01);
+  // 夜间五折窗口 22-08 每天 10h → 41.7% → 平均乘数 1−0.5×0.4167 = 0.7917
+  check("夜间五折乘数（均匀）0.7917", nightDiscountFactor(w), 0.7917, 0.005);
+  // 仅工作时间：几乎全部落峰值（工作日 9-18 中 9-12+14-18 共 7h/9h = 77.8%）
+  const shareWd = bucketShare(patternWeights("workday"), officialWindowDef(off));
+  check("仅工作时间官方峰值占比 77.8%", shareWd.peak, 0.7778, 0.01);
+  // 仅夜间：官方全闲时（22-08 与峰值窗口不相交）
+  const shareNt = bucketShare(patternWeights("night"), officialWindowDef(off));
+  check("仅夜间官方峰值占比 0%", shareNt.peak ?? 0, 0, 0.001);
+  // 1B 均匀场景独奏成本：官方 = hit 636.4×0.0242+miss 272.7×1.208+out 90.9×4.833
+  // = 15.4+329.4+439.3 = ¥784.1 → USD 107.4
+  const lanes1 = computeLanes(data, preset1B, defaultToggles);
+  check("1B 官方 PAYG（均匀）¥784", lanes1.find((l) => l.laneId === "official-payg").nativeCost, 784.1, 0.02);
+  // 百炼按量 = hit 636.4×0.035+miss 272.7×1.75+out 90.9×7 = 22.3+477.2+636.3 = ¥1135.8
+  check("1B 百炼按量（均匀）¥1136", lanes1.find((l) => l.laneId === "bailian-payg").nativeCost, 1135.8, 0.02);
+  // lane 明细含"实际权重"审计行
+  const offLane = lanes1.find((l) => l.laneId === "official-payg");
+  assertBool("官方 lane 明细含峰:闲权重审计", offLane.notes.some((n) => n.includes("实际权重") && n.includes("峰")));
 }
 
 // ============ B. 1B 瀑布断言（用户拍板口径：small 头部 83M + 其余 PAYG）============
@@ -162,7 +206,7 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
 // ============ H. 瀑布正确性细节 ============
 {
   // 小用量场景订阅自然落败（固定费 > 节省）——不需人工规则
-  const tiny = { monthlyInputM: 9.1, monthlyOutputM: 0.9, cacheHitRate: 0.7, peakShare: 0.5, nightShare: 0.2 }; // 10M tokens/月
+  const tiny = { monthlyInputM: 9.1, monthlyOutputM: 0.9, cacheHitRate: 0.7, timePattern: "uniform" }; // 10M tokens/月
   const { plans, baseline } = computePlans(data, tiny, defaultToggles, null);
   // 基线 = uncensored 0.011272×10 = $0.1127；最便宜订阅 deeprelay-base $0.99 也远高于基线
   // → 固定费天然屏障生效：所有订阅方案成本 > 基线，无需人工规则（对比基线即为证据）

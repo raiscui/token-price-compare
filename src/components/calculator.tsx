@@ -13,7 +13,7 @@ import {
   NumberInputIncrement,
 } from "@ui-sdk/react/number-input";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
-import { computeLanes, computePlans, defaultToggles, type CalcInput, type Toggles } from "@/lib/calculator";
+import { computeLanes, computePlans, defaultToggles, type CalcInput, type TimePattern, type Toggles } from "@/lib/calculator";
 import { data } from "@/lib/data";
 
 const inputCls =
@@ -76,15 +76,14 @@ const quickPresets: QuickPreset[] = [
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
-// 编码场景默认比例：输入:输出 = 10:1，缓存命中率 70%，峰值 50%，夜间(22-08) 20%
+// 编码场景默认比例：输入:输出 = 10:1，缓存命中率 70%，时间分布 24h 均匀不间断
 function presetToInput(totalB: number): CalcInput {
   const totalM = totalB * 1000;
   return {
     monthlyInputM: r1((totalM * 10) / 11),
     monthlyOutputM: r1(totalM / 11),
     cacheHitRate: 0.7,
-    peakShare: 0.5,
-    nightShare: 0.2,
+    timePattern: "uniform",
   };
 }
 
@@ -93,8 +92,8 @@ export function Calculator() {
     monthlyInputM: 100,
     monthlyOutputM: 20,
     cacheHitRate: 0.5,
-    peakShare: 0.6,
-    nightShare: 0.2,
+    timePattern: "uniform",
+    customPeakShare: 0.6,
   });
   const [toggles, setToggles] = useState<Toggles>({ ...defaultToggles });
   const [disabledLanes, setDisabledLanes] = useState<Set<string>>(new Set());
@@ -111,8 +110,7 @@ export function Calculator() {
     [input, toggles, activeIds]
   );
 
-  const valid = input.peakShare + input.nightShare <= 1;
-  const weekendShare = Math.max(0, 1 - input.peakShare - input.nightShare);
+  const valid = true;
   const totalTokensM = input.monthlyInputM + input.monthlyOutputM;
 
   const set = (patch: Partial<CalcInput>) => { setActivePreset(null); setInput((s) => ({ ...s, ...patch })); };
@@ -149,7 +147,7 @@ export function Calculator() {
                   key={p.totalB}
                   aria-label={`快速档位 ${p.totalB}B tokens/月（${p.scene}）`}
                   onClick={() => applyPreset(p)}
-                  title={`按编码场景默认比例填充：输入:输出=10:1、缓存命中率 70%、峰值占比 50%、夜间(22-08)占比 20%。月总量 ${p.totalB}B tokens`}
+                  title={`按编码场景默认比例填充：输入:输出=10:1、缓存命中率 70%、时间分布 24h 均匀不间断。月总量 ${p.totalB}B tokens`}
                   className={`rounded-md border px-2 py-1.5 text-left text-xs transition-colors ${
                     activePreset === p.totalB
                       ? "border-emerald-400 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/50"
@@ -162,15 +160,57 @@ export function Calculator() {
               ))}
             </div>
             <p className="mt-1.5 text-[11px] leading-4 text-stone-400 dark:text-stone-500">
-              假设：输入:输出=10:1（编码 agent 典型）、缓存命中率 70%、峰值占比 50%、夜间 20%——点击后仍可逐项微调
+              假设：输入:输出=10:1（编码 agent 典型）、缓存命中率 70%、时间分布 24h 均匀不间断——点击后仍可逐项微调
             </p>
           </fieldset>
           <NumField label="月输入 tokens" suffix="百万" value={input.monthlyInputM} onChange={(v) => set({ monthlyInputM: v })} step={10} />
           <NumField label="月输出 tokens" suffix="百万" value={input.monthlyOutputM} onChange={(v) => set({ monthlyOutputM: v })} step={5} />
           <NumField label="缓存命中率" suffix="0-1" desc="DeepSeek 上下文缓存命中的输入占比，编程助手场景通常 0.5-0.9" value={input.cacheHitRate} onChange={(v) => set({ cacheHitRate: v })} step={0.05} max={1} />
-          <NumField label="峰值用量占比" suffix="0-1" desc="工作日白天的用量占比（近似映射到各家峰值窗口）" value={input.peakShare} onChange={(v) => set({ peakShare: v })} step={0.05} max={1} />
-          <NumField label="夜间占比" suffix="0-1" desc={`工作日夜间用量占比；周末占 ${(weekendShare * 100).toFixed(0)}%（自动推算）`} value={input.nightShare} onChange={(v) => set({ nightShare: v })} step={0.05} max={1} />
-          {!valid && <p role="alert" className="text-xs text-red-600 dark:text-red-400">峰值 + 夜间占比不能超过 100%</p>}
+          <fieldset>
+            <legend className="mb-1.5 text-xs font-medium text-stone-500 dark:text-stone-400">用量时间分布</legend>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([
+                { id: "uniform" as TimePattern, label: "24h 均匀", hint: "agent 不间断" },
+                { id: "workday" as TimePattern, label: "仅工作时间", hint: "工作日 9-18" },
+                { id: "night" as TimePattern, label: "仅夜间", hint: "每天 22-08" },
+              ]).map((p) => (
+                <Button
+                  key={p.id}
+                  aria-label={`时间分布：${p.label}${input.timePattern === p.id ? "（当前）" : ""}`}
+                  onClick={() => set({ timePattern: p.id })}
+                  className={`rounded-md border px-2 py-1.5 text-left text-xs transition-colors ${
+                    input.timePattern === p.id || (input.timePattern === "custom" && p.id === "uniform" && false)
+                      ? "border-blue-400 bg-blue-50 dark:border-blue-700 dark:bg-blue-950/50"
+                      : "border-stone-200 bg-white hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:hover:bg-stone-800"
+                  }`}
+                >
+                  <span className="block text-xs font-semibold">{p.label}</span>
+                  <span className="block text-[10px] leading-3 text-stone-500 dark:text-stone-400">{p.hint}</span>
+                </Button>
+              ))}
+            </div>
+            <details className="mt-2">
+              <summary className="cursor-pointer text-[11px] text-stone-400 dark:text-stone-500">高级：自定义峰值占比</summary>
+              <div className="mt-2 space-y-2 rounded-md border border-stone-100 p-2 dark:border-stone-800">
+                <Button
+                  aria-label="启用自定义时间分布"
+                  onClick={() => set({ timePattern: "custom" })}
+                  className={`rounded-md border px-2 py-1 text-xs ${input.timePattern === "custom" ? "border-blue-400 bg-blue-50 dark:border-blue-700 dark:bg-blue-950/50" : "border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900"}`}
+                >
+                  {input.timePattern === "custom" ? "自定义模式（已启用）" : "启用自定义模式"}
+                </Button>
+                {input.timePattern === "custom" && (
+                  <NumField label="峰值用量占比" suffix="0-1" desc="落在官方峰值窗口（工作日 9-12+14-18）的用量占比，其余均匀摊到闲时" value={input.customPeakShare ?? 0.6} onChange={(v) => set({ customPeakShare: v })} step={0.05} max={1} />
+                )}
+              </div>
+            </details>
+            <p className="mt-1.5 text-[11px] leading-4 text-stone-400 dark:text-stone-500">
+              {input.timePattern === "uniform" && "24h 均匀：用量铺满全天——官方峰:闲 = 35h:133h（20.8% 峰值），百炼闲 25%:峰 75%，各渠道按自己窗口自动加权"}
+              {input.timePattern === "workday" && "仅工作时间：用量集中在工作日 9-18 点——几乎全落在各家峰值窗口，峰谷折扣渠道按峰值价计"}
+              {input.timePattern === "night" && "仅夜间：用量集中在每天 22-08 点——大量落在闲时/折扣窗口"}
+              {input.timePattern === "custom" && "自定义：峰值占比摊到工作日 9-12+14-18，其余均匀摊到闲时"}
+            </p>
+          </fieldset>
         </section>
 
         <section aria-labelledby="toggles-h" className="space-y-3 rounded-lg border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">

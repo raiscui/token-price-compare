@@ -207,14 +207,14 @@ export function Calculator() {
                   title={p.customInput
                     ? "真实编码 agent 半月实测（2025-11-18~12-03）月推算：输入未命中 6,800M + 缓存读取 190,000M、输出 378M。输入:输出 ≈ 520:1、缓存命中率 96.6%——成本由缓存读取单价主导，与常规 10:1/70% 画像截然不同。24h 均匀"
                     : `按编码场景默认比例填充：输入:输出=10:1、缓存命中率 70%、时间分布 24h 均匀不间断。月总量 ${p.totalB}B tokens`}
-                  className={`rounded-md border px-2 py-1.5 text-left text-xs transition-colors ${
+                  className={`min-w-0 overflow-hidden rounded-md border px-2 py-1.5 text-left text-xs transition-colors ${
                     activePreset === p.totalB
                       ? "border-emerald-400 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/50"
                       : "border-stone-200 bg-white hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:hover:bg-stone-800"
                   }`}
                 >
-                  <span className="num block text-sm font-semibold">{p.labelOverride ?? `${p.totalB}B`}</span>
-                  <span className="block text-[10px] leading-3 text-stone-500 dark:text-stone-400">{p.scene}</span>
+                  <span className={`num block font-semibold ${(p.labelOverride?.length ?? 0) > 4 ? "text-xs leading-4" : "text-sm"}`}>{p.labelOverride ?? `${p.totalB}B`}</span>
+                  <span className="block break-words text-[10px] leading-3 text-stone-500 dark:text-stone-400">{p.scene}</span>
                 </Button>
               ))}
             </div>

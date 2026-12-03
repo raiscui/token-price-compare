@@ -75,7 +75,7 @@ const quickPresets: QuickPreset[] = [
   { totalB: 100, scene: "团队级" },
   { totalB: 200, scene: "超强度/平台" },
   {
-    totalB: 197, scene: "缓存主导·编码agent实测", labelOverride: "真实画像 197B",
+    totalB: 197, scene: "真实画像·缓存主导",
     customInput: {
       // 真实编码 agent 半月实测（2025-11-18~12-03 ×2 推算）：输入未命中 6,800M + 缓存读取 190,000M
       // 等效换算：输入总量 196,800M，缓存命中率 190000/196800 ≈ 96.54%，输出 378M，24h 均匀

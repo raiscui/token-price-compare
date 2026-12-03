@@ -21,7 +21,7 @@ test("an agent can find and change every calculator control", async () => {
     "缓存命中率",
     "deeprelay flat plan",
     "OpenCode Go 订阅",
-    "Experiential Pro 已订阅",
+    "Experiential 订阅档",
   ]) {
     expect(labels, `${label} is missing from the snapshot`).toContain(label);
   }
@@ -31,13 +31,14 @@ test("an agent can find and change every calculator control", async () => {
       { ref: "月输入 tokens", action: "setValue", args: [200] },
       { ref: "deeprelay flat plan", action: "setValue", args: ["payg"] },
       { ref: "OpenCode Go 订阅", action: "setValue", args: ["go"] },
+      { ref: "快速档位 100B", action: "press" },
     ],
   });
   expect(result.ok, result.error?.message).toBe(true);
 
   // 200M 输入后结果区文本应更新（重渲染）
   const input = screen.getByLabelText("月输入 tokens") as HTMLInputElement;
-  expect(input.value).toBe("200");
+  expect(input.value.replace(/,/g, "")).toBe("90909.1"); // 100B 快速档位覆盖了手动输入的 200（显示带千分位）
 });
 
 test("cost ordering reacts to usage input", async () => {

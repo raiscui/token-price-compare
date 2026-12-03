@@ -20,6 +20,7 @@ export interface Toggles {
   experientialPro: boolean; // 已订阅 Pro $20
   bailianTokenPlan: "none" | "lite" | "essential" | "standard" | "pro"; // 百炼 Token Plan
   opencodePlan: "none" | "go" | "go-plus"; // OpenCode Go 订阅（月面额池）
+  experientialTier: "pro" | "max" | "ultra"; // Experiential 档（experientialPro=true 时生效）
 }
 
 export const defaultToggles: Toggles = {
@@ -31,6 +32,7 @@ export const defaultToggles: Toggles = {
   experientialPro: true,
   bailianTokenPlan: "none",
   opencodePlan: "none",
+  experientialTier: "pro",
 };
 
 export interface CostBreakdown {
@@ -168,7 +170,7 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
       face(buckets.day, p.buckets!.workdayDay, false) +
       face(buckets.night, p.buckets!.workdayNight, true) +
       face(buckets.weekend, p.buckets!.workdayDay, false); // 周末非夜间时段无五折近似按目录
-    const usageCredits = usageFaceCny / 0.01; // 1cr = ¥0.01 面值（推断）
+    const usageCredits = usageFaceCny / 0.01; // 1cr = ¥0.01 面值（官方文档实锤）
     const monthlyCap = credits;
     const withinCap = usageCredits <= monthlyCap;
     const totalCny = withinCap ? fee : fee; // 超量 = 阻断，不转按量
@@ -178,11 +180,12 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
       monthlyUSD: usd, nativeCurrency: "CNY", nativeCost: r2(totalCny),
       breakdown: { subscriptionFee: fee / cny, includedUsage: Math.min(usageCredits, monthlyCap) * 0.01 / cny, paygCost: 0, excessCost: 0 },
       notes: [
-        `月额度 ${monthlyCap.toLocaleString()} cr（推断 1cr=¥0.01 面值），本月用量面值约 ${Math.round(usageCredits).toLocaleString()} cr`,
+        `月额度 ${monthlyCap.toLocaleString()} cr（1cr=¥0.01 官方文档实锤；Credits 单价：输入 200cr/M、输出 800cr/M、缓存峰 40cr/M 闲 20cr/M），本月用量面值约 ${Math.round(usageCredits).toLocaleString()} cr`,
         "每晚 22-08 点 DeepSeek 全系 Credits 5 折",
         "额度用尽即阻断不转按量；仅限编程/智能体交互使用，禁止自动化批量调用；数据用于训练",
+        "个人版新用户半价已于 2026-11-30 过期",
       ],
-      assumptions: ["1cr=¥0.01 为推断值", "夜间用量近似全部落在 22-08 折扣窗内", "周末用量未享受五折（按目录）"],
+      assumptions: ["夜间用量近似全部落在 22-08 折扣窗内", "周末用量未享受五折（按目录）"],
       warnings: withinCap ? [] : [`用量面值（${Math.round(usageCredits).toLocaleString()}cr）超出月额度（${monthlyCap.toLocaleString()}cr）——会被阻断，此成本不可达`],
     }));
   }
@@ -436,23 +439,35 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
     const missM = input.monthlyInputM * (1 - input.cacheHitRate);
     const gross = r4(hitM * catCache + missM * catIn + input.monthlyOutputM * catOut);
     if (t.experientialPro) {
-      const fee = 20;
-      // 每日 700cr = $7/天免费（30 天 $210 面值），超出按目录价扣 credit
-      const dailyFreeUsd = 7 * 30;
+      const plan = planById(data, "experiential-pro");
+      const tier = plan.tiers.find((x) => x.id === t.experientialTier) ?? plan.tiers[0];
+      const fee = tier.monthlyFee as number;
+      const dailyFreeUsd = ((tier.dailyFreeCredits as number) / 100) * 30; // 每日免费池（cr→USD 面值）× 30 天
+      const monthlyCreditsUsd = (tier.planCreditsPerMonth as number) / 100; // 月费所含 credits（≈月费等额）
       const freeCovered = Math.min(gross, dailyFreeUsd);
-      const over = r4(Math.max(0, gross - dailyFreeUsd));
-      const total = r4(fee + over);
+      // 超出每日免费池的部分：先扣月费所含 credits，credits 用尽后才按目录价现金计费（近似上限）
+      const overFree = Math.max(0, gross - dailyFreeUsd);
+      const creditsCovered = Math.min(overFree, monthlyCreditsUsd);
+      const cashExcess = r4(Math.max(0, overFree - monthlyCreditsUsd));
+      const total = r4(fee + cashExcess);
       lanes.push(lane({
-        laneId: "experiential-pro", laneLabel: "Experiential Pro $20（限额免费+超额目录价）", providerId: "experiential",
+        laneId: "experiential-pro", laneLabel: `Experiential ${tier.name} $${fee}（限额免费+超额目录价）`, providerId: "experiential",
         monthlyUSD: total, nativeCurrency: "USD", nativeCost: total,
-        breakdown: { subscriptionFee: fee, includedUsage: freeCovered, paygCost: 0, excessCost: over },
+        breakdown: { subscriptionFee: fee, includedUsage: freeCovered + creditsCovered, paygCost: 0, excessCost: cashExcess },
         notes: [
-          `每日 700cr≈$7 免费额度 ×30 天 = $${dailyFreeUsd} 面值；本月目录价用量 $${r2(gross)}`,
-          freeCovered >= gross ? "全部用量落在免费额度内，边际成本 $0" : `超出免费额度 $${over}，按目录原价 $0.30/$1.20 扣 credit`,
+          `每日免费池 ${(tier.dailyFreeCredits as number).toLocaleString()}cr≈$${(tier.dailyFreeCredits as number) / 100}/天 ×30 天 = $${dailyFreeUsd.toLocaleString()} 面值（UTC 00:00 重置；同一池覆盖核心免费+非核心折扣）；本月目录价用量 $${r2(gross)}`,
+          freeCovered >= gross
+            ? "全部用量落在每日免费池内，边际成本 $0"
+            : `超出免费池 $${r2(overFree)}：月费含 ${(tier.planCreditsPerMonth as number).toLocaleString()}cr≈$${monthlyCreditsUsd} 抵扣 $${r2(creditsCovered)}${cashExcess > 0 ? `，credits 用尽后现金补缴 $${cashExcess}（按目录价 $0.30/$1.20）` : "，全部抵扣完"}`,
+          `速率上限：${(tier.rpm as number).toLocaleString()} RPM / ${((tier.tpm as number) / 1e6).toLocaleString()}M TPM / ${((tier.dailyTokenCap as number) / 1e6).toLocaleString()}M tokens/天`,
           "260 tok/s · TTFT 0.6s · 99.9% 可用（瀑布路由主路）",
-          "ZDR 可强制；BYOK 免限流不计 credit",
+          "ZDR 可强制；BYOK 免限流不计 credit；年付免 2 个月",
         ],
-        assumptions: ["按月总量 ÷ 30 天均匀分布近似；突增单日用量可能更早触及每日上限", "rate limit：Pro 100 RPM/1M TPM/10M tokens/天"],
+        assumptions: [
+          "按月总量 ÷ 30 天均匀分布近似；突增单日用量可能更早触及每日上限",
+          "月费所含 credits 视为等额现金抵扣（若当月用不完则高估价值）",
+          "超额现金按目录原价计——实际可选暂停而非继续付费",
+        ],
         warnings: ["低价 reka 路 76.9 tok/s 明显慢于主路"],
       }));
     } else {
@@ -535,7 +550,7 @@ export function breakevenCards(data: ProvidersData): BreakevenCard[] {
     cards.push({
       planId: bp.id, planName: `百炼 Token Plan Pro ¥${pro.monthlyFee}/月`,
       headline: `利用率 ≥ ${pro.breakevenUtil}%（约 ${Math.round((pro.creditsPerMonth as number) * ((pro.breakevenUtil as number) / 100)).toLocaleString()}cr/月面值用量）即回本`,
-      breakeven: `每 credit 成本 ¥${pro.costPerCredit} vs 面值 ¥0.01（推断）= ${pro.breakevenUtil}% 盈亏平衡利用率；夜间 22-08 五折进一步放大`,
+      breakeven: `每 credit 成本 ¥${pro.costPerCredit} vs 面值 ¥0.01（官方文档实锤）= ${pro.breakevenUtil}% 盈亏平衡利用率；夜间 22-08 五折进一步放大`,
       mechanism: "credits 月度清零；用尽即阻断不转按量；仅限编程/智能体交互使用",
       fits: ["Claude Code/Codex 等编程 agent 交互式消耗", "能利用 22-08 五折窗口的夜间任务", "人民币结算 + 国内合规"],
       notFits: ["自动化批量调用（违反条款）", "用量不稳定（清零制，用不完浪费）", "不接受数据用于训练的场景"],

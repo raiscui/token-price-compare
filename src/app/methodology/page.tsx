@@ -82,7 +82,9 @@ export default function MethodologyPage() {
               <li>· 峰谷分行展示并注明时区：<b>三套定义不可混用</b>——官方（北京时间工作日白天）/deeprelay（同时段的 UTC 表达）；百炼/硅基 = 北京时间凌晨 2-8 每天；OpenGateway UltraFast = KST 分时段。OpenCode/UncensoredLabs/CrowLLM/Experiential 不分峰谷。</li>
               <li>· ⚠️ 旧模型 <b>deepseek-chat（V3 时代）已下线下架</b>——旧资料里的「输入¥2/输出¥8/缓存命中¥0.5」全部作废；官方当前仅 deepseek-flash 与 deepseek-v4-pro 两个模型（缓存命中现价 ¥0.04/¥0.02，比旧价便宜 12.5-25 倍）。</li>
               <li>· OpenCode Go 的「$100/月面额」<b>计值口径未明确</b>（按目录价 $0.30/$1.20 还是 6 折价 $0.12/$0.48 折算，console/go 未写明）——本站点不替它选边，计算器按保守口径（6 折价）估算并全程标注「待确认」。</li>
-              <li>· 百炼 Token Plan 的「1 Credit = ¥0.01 面值」为<b>推断值</b>（官方示例反推，文档未明说），界面中所有相关结论均已标注。</li>
+              <li>· 百炼 Token Plan 的「1 Credit = ¥0.01 面值」<b>已经官方用量文档实锤</b>（2026-12-03：示例 qwen3.6-plus 输入 8349tok/缓存 40794/输出 573 → 1.67+0.82+0.69=3.18cr，与目录价精确吻合）。DeepSeek V4.1-Flash 的 Credits 单价：<b>输入 200cr/M、输出 800cr/M、缓存峰 40cr/M 闲 20cr/M</b>。</li>
+              <li>· 百炼个人版新用户半价（Lite ¥19.5/Essential ¥39.5）<b>已于 2026-11-30 过期</b>，本站已移除该价格；历史快照中的新客价不再适用。</li>
+              <li>· 百炼团队版是坐席制（需管理员分配）：与个人版同享 credits 面值口径，但<b>数据不用于训练</b>（个人版用于训练），每 cr 成本约为个人 Pro 的 3.5 倍——买的是合规不是批发价。</li>
               <li>· CrowLLM 价格由公开 API 的 model_ratio 按社区通用口径（ratio × $2/M tokens）换算；llms.txt/官网文案与 API 不一致处以 API 实时返回为准。</li>
             </ul>
           </div>

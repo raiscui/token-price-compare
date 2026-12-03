@@ -37,6 +37,13 @@ const tierColumns: Record<string, { key: string; label: string; prefix?: string;
     { key: "credits", label: "内含 credit $" },
     { key: "multiplier", label: "溢价倍数", suffix: "×" },
   ],
+  "bailian-token-plan-team": [
+    { key: "name", label: "档" },
+    { key: "monthlyFee", label: "月价 ¥" },
+    { key: "creditsPerMonth", label: "月额度 cr" },
+    { key: "costPerCredit", label: "每 cr 成本 ¥" },
+    { key: "breakevenUtil", label: "回本利用率 %", suffix: "%" },
+  ],
   "opencode-go": [
     { key: "name", label: "档" },
     { key: "monthlyFee", label: "月费 $" },
@@ -89,7 +96,7 @@ function PlanCard({ plan }: { plan: Plan }) {
                   ci === 0 ? (
                     <th key={c.key} scope="row" className="px-2 py-1.5 text-left font-medium">
                       {String(t.name)}
-                      {t.newCustomerFee != null && <span className="ms-1 text-xs font-normal text-emerald-600 dark:text-emerald-400">新客 ¥{String(t.newCustomerFee)}</span>}
+                      {t.note != null && <span className="ms-1 text-xs font-normal text-stone-400">{String(t.note)}</span>}
                     </th>
                   ) : (
                     <td key={c.key} className="num px-2 py-1.5">{renderCell(plan, c.key, t[c.key])}</td>
@@ -136,7 +143,7 @@ export default function PaygPlansPage() {
         <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
           按量（PAYG）价格已在总览矩阵中。这里专注拆解 <b>6 家的套餐机制</b>——它们的计费方向完全不同：
           deeprelay 是「平坦订阅+超量按量」，CrowLLM 是「批发 credit」，UncensoredLabs 是「充值送折扣窗口」，
-          Experiential 是「限额内免费+超额原价」，百炼是「credits 月度清零制」，OpenCode Go 是「月面额池+滚动窗口」。
+          Experiential 是「限额内免费+超额原价」，百炼是「credits 月度清零制」（个人版+团队坐席版），OpenCode Go 是「月面额池+滚动窗口」。
         </p>
       </section>
 

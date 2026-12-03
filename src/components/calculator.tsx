@@ -12,6 +12,7 @@ import {
 } from "@ui-sdk/react/number-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui-sdk/react/select";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
+import { Button } from "@ui-sdk/react/button";
 import { computeLanes, defaultToggles, type CalcInput, type Toggles } from "@/lib/calculator";
 import { data } from "@/lib/data";
 
@@ -83,6 +84,34 @@ function PlanSelect({
   );
 }
 
+interface QuickPreset {
+  totalB: number; // 月总量（B = 十亿 tokens）
+  scene: string;
+}
+
+const quickPresets: QuickPreset[] = [
+  { totalB: 1, scene: "轻度个人" },
+  { totalB: 10, scene: "重度个人" },
+  { totalB: 30, scene: "小团队级" },
+  { totalB: 50, scene: "高强度" },
+  { totalB: 100, scene: "团队级" },
+  { totalB: 200, scene: "超强度/平台" },
+];
+
+// 编码场景默认比例：输入:输出 = 10:1，缓存命中率 70%，峰值 50%，夜间(22-08) 20%
+function presetToInput(totalB: number): CalcInput {
+  const totalM = totalB * 1000;
+  return {
+    monthlyInputM: r1((totalM * 10) / 11),
+    monthlyOutputM: r1(totalM / 11),
+    cacheHitRate: 0.7,
+    peakShare: 0.5,
+    nightShare: 0.2,
+  };
+}
+
+const r1 = (v: number) => Math.round(v * 10) / 10;
+
 export function Calculator() {
   const [input, setInput] = useState<CalcInput>({
     monthlyInputM: 100,
@@ -99,8 +128,13 @@ export function Calculator() {
 
   const cheapest = valid ? lanes.filter((l) => !l.reference && !l.blocked)[0] : null;
   const maxCost = valid ? Math.max(...lanes.filter((l) => !l.blocked).map((l) => l.monthlyUSD), 1) : 1;
-  const set = (patch: Partial<CalcInput>) => setInput((s) => ({ ...s, ...patch }));
+  const set = (patch: Partial<CalcInput>) => { setActivePreset(null); setInput((s) => ({ ...s, ...patch })); };
   const setT = (patch: Partial<Toggles>) => setToggles((s) => ({ ...s, ...patch }));
+  const [activePreset, setActivePreset] = useState<number | null>(null);
+  const applyPreset = (p: QuickPreset) => {
+    setInput(presetToInput(p.totalB));
+    setActivePreset(p.totalB);
+  };
 
   return (
     <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
@@ -108,6 +142,30 @@ export function Calculator() {
       <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
         <section aria-labelledby="usage-h" className="space-y-3 rounded-lg border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
           <h2 id="usage-h" className="text-sm font-semibold">月用量</h2>
+          <fieldset>
+            <legend className="mb-1.5 text-xs font-medium text-stone-500 dark:text-stone-400">快速档位（一键填充，可再微调）</legend>
+            <div className="grid grid-cols-3 gap-1.5">
+              {quickPresets.map((p) => (
+                <Button
+                  key={p.totalB}
+                  aria-label={`快速档位 ${p.totalB}B tokens/月（${p.scene}）`}
+                  onClick={() => applyPreset(p)}
+                  title={`按编码场景默认比例填充：输入:输出=10:1、缓存命中率 70%、峰值占比 50%、夜间(22-08)占比 20%。月总量 ${p.totalB}B tokens`}
+                  className={`rounded-md border px-2 py-1.5 text-left text-xs transition-colors ${
+                    activePreset === p.totalB
+                      ? "border-emerald-400 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/50"
+                      : "border-stone-200 bg-white hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:hover:bg-stone-800"
+                  }`}
+                >
+                  <span className="num block text-sm font-semibold">{p.totalB}B</span>
+                  <span className="block text-[10px] leading-3 text-stone-500 dark:text-stone-400">{p.scene}</span>
+                </Button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[11px] leading-4 text-stone-400 dark:text-stone-500">
+              假设：输入:输出=10:1（编码 agent 典型）、缓存命中率 70%、峰值占比 50%、夜间 20%——点击后仍可逐项微调
+            </p>
+          </fieldset>
           <NumField label="月输入 tokens" suffix="百万" value={input.monthlyInputM} onChange={(v) => set({ monthlyInputM: v })} step={10} />
           <NumField label="月输出 tokens" suffix="百万" value={input.monthlyOutputM} onChange={(v) => set({ monthlyOutputM: v })} step={5} />
           <NumField label="缓存命中率" suffix="0-1" desc="DeepSeek 上下文缓存命中的输入占比，编程助手场景通常 0.5-0.9" value={input.cacheHitRate} onChange={(v) => set({ cacheHitRate: v })} step={0.05} max={1} />
@@ -151,7 +209,13 @@ export function Calculator() {
               { value: "go", label: "Go $10/月（池 $100 面额）" },
               { value: "go-plus", label: "Go Plus $40/月（池 $200 面额）" },
             ]} />
-          <ToggleRow label="Experiential Pro 已订阅" desc="$20/月 · 每日 700cr 免费额度" checked={toggles.experientialPro} onChange={(v) => setT({ experientialPro: v })} />
+          <PlanSelect label="Experiential 订阅档" value={toggles.experientialPro ? toggles.experientialTier : "none"} onChange={(v) => v === "none" ? setT({ experientialPro: false }) : setT({ experientialPro: true, experientialTier: v as Toggles["experientialTier"] })}
+            items={[
+              { value: "pro", label: "Pro $20/月（每日 700cr≈$7 免费池）" },
+              { value: "max", label: "Max $200/月（每日 7,000cr≈$70）" },
+              { value: "ultra", label: "Ultra $2,000/月（每日 70,000cr≈$700）" },
+              { value: "none", label: "未订阅（按目录价）" },
+            ]} />
           <ToggleRow label="CrowLLM 充值 +100% 加赠" desc={`至 ${data.crowllmPromo.endsAtHuman}，PAYG 实际成本减半`} checked={toggles.crowllmBonus} onChange={(v) => setT({ crowllmBonus: v })} />
           <ToggleRow label="OpenGateway Eco 大输入翻倍" desc="单请求总输入 >256K tokens 时价格 ×2" checked={toggles.ogwEcoDoubled} onChange={(v) => setT({ ogwEcoDoubled: v })} />
         </section>

@@ -120,8 +120,9 @@ check("B ogw eco", laneCost(lanesB, "ogw-eco"), 96.24);
 
 // --- Experiential Pro（超额场景）---
 // 目录价: hit 400×0.006+miss 1600×0.30+out 400×1.20 = 2.4+480+480 = 962.4
-// 免费额度 $210 → 超额 752.4；总成本 = 20+752.4 = 772.40
-check("B experiential pro", laneCost(lanesB, "experiential-pro"), 772.40);
+// 每日免费池 $210 → 超出 752.4；月费含 2000cr=$20 credits 抵扣 → 现金超额 732.4
+// 总成本 = 20+732.4 = 752.40
+check("B experiential pro", laneCost(lanesB, "experiential-pro"), 752.40);
 
 // --- CrowLLM Pro（超 credit 场景）---
 // 面值: hit 400×0.00003+miss 1600×0.0015+out 400×0.006 = 0.012+2.4+2.4 = 4.812; 加赠减半 = 2.406
@@ -153,6 +154,47 @@ check("B OpenCode PAYG", laneCost(lanesBoc, "opencode-payg"), 384.96);
 // 面值（6折价）= 384.96 > 池 100 → excessRatio = 284.96/384.96 = 0.74023...
 // 超额 = 384.96 × 284.96/384.96 = 284.96；总成本 = 10 + 284.96 = 294.96
 check("B OpenCode Go（超额）", laneCost(lanesBoc, "opencode-go"), 294.96);
+
+// ============ 场景 C/D：Quick Setup 高档（100B / 200B tokens/月） ============
+// 快速档位假设：输入:输出=10:1、缓存命中 70%、峰值 50%、夜间 20%（周末 30%）
+// 100B: in 90909.1M / out 9090.9M；200B: in 181818.2M / out 18181.8M
+const preset100B = { monthlyInputM: 90909.1, monthlyOutputM: 9090.9, cacheHitRate: 0.7, peakShare: 0.5, nightShare: 0.2 };
+const preset200B = { monthlyInputM: 181818.2, monthlyOutputM: 18181.8, cacheHitRate: 0.7, peakShare: 0.5, nightShare: 0.2 };
+const baseToggles = { ...defaultToggles, crowllmPlan: "none" };
+
+// --- 100B Experiential 三档手算 ---
+// 目录价 gross: hit 63636.4×0.006+miss 27272.7×0.30+out 9090.9×1.20 = 381.82+8181.81+10909.08 = 19472.72
+// Pro $20: 免费池 700cr×30 = $210；超出 19262.72；credits $20 抵扣 → 现金 19242.72；总 = 19262.72
+// Max $200: 免费池 $2100；超出 17372.72；credits $200 抵扣 → 现金 17172.72；总 = 17372.72
+// Ultra $2000: 免费池 $21000 ≥ gross → 现金 0；总 = 2000.00（打满 ~92.6% 日池）
+for (const [tier, expected] of [["pro", 19262.72], ["max", 17372.72], ["ultra", 2000.00]]) {
+  const lanes = computeLanes(data, preset100B, { ...baseToggles, experientialPro: true, experientialTier: tier });
+  check(`100B Experiential ${tier}`, laneCost(lanes, "experiential-pro"), expected);
+}
+
+// --- 200B Experiential 三档手算 ---
+// gross: hit 127272.7×0.006+miss 54545.5×0.30+out 18181.8×1.20 = 763.64+16363.65+21818.16 = 38945.45
+// Pro: 免费池 210；超出 38735.45；credits 20 → 现金 38715.45；总 = 38735.45
+// Max: 免费池 2100；超出 36845.45；credits 200 → 现金 36645.45；总 = 36845.45
+// Ultra: 免费池 21000；超出 17945.45；credits 2000 全用尽 → 现金 15945.45；总 = 17945.45（Ultra 也打穿）
+for (const [tier, expected] of [["pro", 38735.45], ["max", 36845.45], ["ultra", 17945.45]]) {
+  const lanes = computeLanes(data, preset200B, { ...baseToggles, experientialPro: true, experientialTier: tier });
+  check(`200B Experiential ${tier}`, laneCost(lanes, "experiential-pro"), expected);
+}
+
+// --- 高档排序合理性 ---
+// 100B: Ultra($2000) 应显著低于 Max($17372)；200B: Ultra($17945) 仍低于 Max($36845)
+const l100u = computeLanes(data, preset100B, { ...baseToggles, experientialTier: "ultra" });
+const l100m = computeLanes(data, preset100B, { ...baseToggles, experientialTier: "max" });
+const ultraBeatsMax100 = laneCost(l100u, "experiential-pro") < laneCost(l100m, "experiential-pro");
+console.log(`${ultraBeatsMax100 ? "✅" : "❌"} 100B Ultra 比 Max 便宜（打满每日池）`);
+ultraBeatsMax100 ? pass++ : (fail++, failures.push("100B Ultra 应比 Max 便宜"));
+// 全场视角：200B 时 uncensored-fast（原价）仍最便宜但权重未核验；ogw-eco 第二——高档套餐在此量级都不占优，排序应体现
+const l200all = computeLanes(data, preset200B, { ...baseToggles, experientialTier: "ultra" });
+const top200 = l200all.filter((l) => !l.reference && !l.blocked)[0];
+const topIsUncensored = top200.laneId === "uncensored-fast";
+console.log(`${topIsUncensored ? "✅" : "❌"} 200B 全场最便宜为 uncensored-fast（高档套餐不统治此量级）: ${top200.laneId}`);
+topIsUncensored ? pass++ : (fail++, failures.push(`200B 最便宜管道异常: ${top200.laneId}`));
 
 // --- 结论排序合理性 ---
 const cheapest = lanesB.filter((l) => !l.reference && !l.blocked)[0];

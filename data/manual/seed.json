@@ -273,7 +273,6 @@
             "id": "lite",
             "name": "Lite",
             "monthlyFee": 39,
-            "newCustomerFee": 19.5,
             "creditsPerMonth": 20000,
             "costPerCredit": 0.00195,
             "breakevenUtil": 19.5
@@ -282,7 +281,6 @@
             "id": "essential",
             "name": "Essential",
             "monthlyFee": 79,
-            "newCustomerFee": 39.5,
             "creditsPerMonth": 45000,
             "costPerCredit": 0.00176,
             "breakevenUtil": 17.6
@@ -314,7 +312,7 @@
           }
         ],
         "rules": {
-          "creditFaceValue": "1 Credit ≈ ¥0.01 目录价面值（官方示例反推，推断值）",
+          "creditFaceValue": "1 Credit = ¥0.01 目录价面值（官方文档实锤：用量文档示例与目录价精确吻合；DeepSeek V4.1-Flash Credits 单价 = 输入 200cr/M、输出 800cr/M、缓存峰 40cr/M 闲 20cr/M）",
           "nightDiscount": "每晚 22:00-08:00 DeepSeek 全系 Credits 5 折（比按量闲时窗口宽）",
           "hardConstraints": [
             "仅限编程/智能体工具交互使用，禁止自动化批量调用",
@@ -323,8 +321,10 @@
             "数据用于训练（团队版不训练）",
             "仅华北2北京"
           ],
-          "covers": "deepseek-v4.1-flash / -1017"
-        }
+          "covers": "deepseek-v4.1-flash / -1017",
+          "promoExpired": "个人版新用户半价（Lite ¥19.5 / Essential ¥39.5）已于 2026-11-30 过期，现价即表列价"
+        },
+        "tiersNote": ""
       },
       {
         "id": "deeprelay-flat",
@@ -478,10 +478,11 @@
         ],
         "rules": {
           "creditValue": "1 credit = $0.01 面值，1:1 抵扣目录价",
-          "mechanism": "核心模型（含 DeepSeek V4.1 Flash / -1017）每日额度内免费；超额后按目录原价 $0.30/$1.20 扣 credit，也可选暂停",
+          "mechanism": "核心模型（含 DeepSeek V4.1 Flash / -1017）每日额度内免费；每日池同时覆盖核心免费用量与非核心模型折扣（同一池）；超额后按目录原价 $0.30/$1.20 扣 credit，也可选暂停",
           "reset": "每日额度 00:00 UTC 重置",
           "extras": "ZDR 零数据保留可强制；BYOK 免限流不计 credit；瀑布路由 99.9% 可用",
-          "freeAccount": "免费账号：10 RPM/250K TPM/1M tokens 每天共享核心模型，需 $1 信用卡验证（退还）"
+          "freeAccount": "免费账号：10 RPM/250K TPM/1M tokens 每天共享核心模型，需 $1 信用卡验证（退还）",
+          "annual": "年付免 2 个月；Max 档非核心模型额外折扣（Claude Haiku/Qwen3.8 27B 等），Ultra 再加 Kimi K3"
         }
       },
       {
@@ -525,6 +526,60 @@
           ],
           "计费": "达顶后可开 Extra Usage 用余额按 PAYG 价继续；Go Teams 默认开启 Extra Usage",
           "取消与退款": "随时取消，已付周期内保持有效；14 天内且几乎未用量可退"
+        }
+      },
+      {
+        "id": "bailian-token-plan-team",
+        "providerId": "bailian",
+        "name": "百炼 Token Plan 团队版（坐席制）",
+        "currency": "CNY",
+        "mechanism": "credits-expire",
+        "tiers": [
+          {
+            "id": "seat-standard",
+            "name": "标准坐席",
+            "monthlyFee": 150,
+            "creditsPerMonth": 25000,
+            "costPerCredit": 0.006,
+            "breakevenUtil": 60
+          },
+          {
+            "id": "seat-advanced",
+            "name": "高级坐席",
+            "monthlyFee": 550,
+            "creditsPerMonth": 100000,
+            "costPerCredit": 0.0055,
+            "breakevenUtil": 55
+          },
+          {
+            "id": "seat-max",
+            "name": "尊享坐席",
+            "monthlyFee": 1298,
+            "creditsPerMonth": 250000,
+            "costPerCredit": 0.005192,
+            "breakevenUtil": 51.92
+          },
+          {
+            "id": "team-pack",
+            "name": "共享用量包",
+            "monthlyFee": 5000,
+            "creditsPerMonth": 625000,
+            "costPerCredit": 0.008,
+            "breakevenUtil": null,
+            "note": "跨坐席共享，有效期 1 个月"
+          }
+        ],
+        "tiersNote": "团队版是坐席概念：需管理员分配坐席给成员；与个人版的关键区别——团队版数据【不用于训练】；个人版没有 MAX 档，「尊享坐席」才是团队版顶配",
+        "rules": {
+          "creditFaceValue": "1 Credit = ¥0.01 目录价面值（与个人版相同，官方文档实锤）",
+          "nightDiscount": "每晚 22:00-08:00 DeepSeek 全系 Credits 5 折",
+          "hardConstraints": [
+            "仅限编程/智能体工具交互使用",
+            "额度用尽即阻断，不转按量",
+            "坐席需管理员分配",
+            "数据不用于训练（区别于个人版）"
+          ],
+          "covers": "deepseek-v4.1-flash / -1017"
         }
       }
     ],

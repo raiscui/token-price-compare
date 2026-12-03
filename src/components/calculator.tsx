@@ -25,15 +25,20 @@ function NumField({
 }) {
   return (
     <Field>
-      <FieldLabel className="text-sm font-medium">{label}{suffix && <span className="ms-1 text-xs font-normal text-stone-400">{suffix}</span>}</FieldLabel>
+      <FieldLabel className="mb-1 block text-sm font-medium">{label}</FieldLabel>
       <NumberInput value={value} onValueChange={(v) => onChange(v ?? 0)} min={min} max={max} step={step}>
         <NumberInputGroup className="flex items-stretch">
-          <NumberInputDecrement aria-label={`减少${label}`} className="w-7 rounded-l-md border border-stone-300 text-stone-500 dark:border-stone-700">−</NumberInputDecrement>
+          <NumberInputDecrement aria-label={`减少${label}`} className="w-7 rounded-l-md border border-stone-300 text-stone-500 dark:border-stone-700" />
           <NumberInputControl aria-label={label} className={inputCls} />
-          <NumberInputIncrement aria-label={`增加${label}`} className="w-7 rounded-r-md border border-stone-300 text-stone-500 dark:border-stone-700">+</NumberInputIncrement>
+          <NumberInputIncrement aria-label={`增加${label}`} className="w-7 rounded-r-md border border-stone-300 text-stone-500 dark:border-stone-700" />
         </NumberInputGroup>
       </NumberInput>
-      {desc && <FieldDescription className="mt-1 text-xs text-stone-400 dark:text-stone-500">{desc}</FieldDescription>}
+      {(desc || suffix) && (
+        <FieldDescription className="mt-1 text-xs text-stone-400 dark:text-stone-500">
+          {suffix && <span className="me-1 rounded bg-stone-100 px-1 dark:bg-stone-800">{suffix}</span>}
+          {desc}
+        </FieldDescription>
+      )}
     </Field>
   );
 }
@@ -44,15 +49,15 @@ function ToggleRow({
   label: string; desc?: string; checked: boolean; onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-stone-200 px-3 py-2 dark:border-stone-800">
+    <div className="flex items-center justify-between gap-3 rounded-md border border-stone-200 px-3 py-2 dark:border-stone-800">
       <span className="text-sm">
-        {label}
+        <span>{label}</span>
         {desc && <span className="mt-0.5 block text-xs text-stone-400 dark:text-stone-500">{desc}</span>}
       </span>
-      <Switch checked={checked} onCheckedChange={(next) => onChange(next === true)}>
+      <Switch aria-label={label} checked={checked} onCheckedChange={(next) => onChange(next === true)}>
         <SwitchThumb />
       </Switch>
-    </label>
+    </div>
   );
 }
 
@@ -63,7 +68,7 @@ function PlanSelect({
 }) {
   return (
     <Field>
-      <FieldLabel className="text-sm font-medium">{label}</FieldLabel>
+      <FieldLabel className="mb-1 block text-sm font-medium">{label}</FieldLabel>
       <Select value={value} onValueChange={(v) => v && onChange(v)} items={items}>
         <SelectTrigger className="flex w-full items-center justify-between rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-900">
           <SelectValue />
@@ -154,7 +159,7 @@ export function Calculator() {
           <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/40">
             <div className="text-xs font-medium text-emerald-700 dark:text-emerald-300">最便宜组合</div>
             <div className="mt-1 text-lg font-bold text-emerald-900 dark:text-emerald-100">
-              {cheapest.laneLabel} <span className="num">${cheapest.monthlyUSD.toFixed(2)}</span>/月
+              {cheapest.laneLabel} <span className="num">${cheapest.monthlyUSD.toFixed(2)}</span> /月
             </div>
             <p className="mt-1 text-xs text-emerald-800/80 dark:text-emerald-200/80">
               参照行（百炼/硅基按量）不参与评选；点开每行看计算假设——近似模型的误差可能大于价差

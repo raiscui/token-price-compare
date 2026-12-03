@@ -14,15 +14,31 @@
           "kind": "time-window",
           "note": "峰值 = UTC 01:00-04:00 + 06:00-10:00 仅工作日；周末与中国法定节假日全天闲时",
           "buckets": {
-            "workdayDay": { "input": 0.30, "cachedInput": 0.006, "output": 1.20 },
-            "workdayNight": { "input": 0.15, "cachedInput": 0.003, "output": 0.60 },
-            "weekend": { "input": 0.15, "cachedInput": 0.003, "output": 0.60 }
+            "workdayDay": {
+              "input": 0.3,
+              "cachedInput": 0.006,
+              "output": 1.2
+            },
+            "workdayNight": {
+              "input": 0.15,
+              "cachedInput": 0.003,
+              "output": 0.6
+            },
+            "weekend": {
+              "input": 0.15,
+              "cachedInput": 0.003,
+              "output": 0.6
+            }
           }
         },
         "contextWindow": 1048576,
         "maxOutput": 393216,
         "perf": null,
-        "notes": ["并发上限 2500", "纯按量 + 充值余额，无套餐", "旧名 deepseek-v4-flash 已退役转路由"],
+        "notes": [
+          "并发上限 2500",
+          "纯按量 + 充值余额，无套餐",
+          "旧名 deepseek-v4-flash 已退役转路由"
+        ],
         "warnings": []
       },
       {
@@ -35,13 +51,28 @@
           "kind": "time-window",
           "note": "北京时间每天 0:00-2:00 + 8:00-24:00 峰值，仅凌晨 2:00-8:00 闲时；与官方峰值定义完全不同",
           "buckets": {
-            "workdayDay": { "input": 2, "cachedInput": 0.04, "output": 8 },
-            "workdayNight": { "input": 1, "cachedInput": 0.02, "output": 4 },
-            "weekend": { "input": 2, "cachedInput": 0.04, "output": 8 }
+            "workdayDay": {
+              "input": 2,
+              "cachedInput": 0.04,
+              "output": 8
+            },
+            "workdayNight": {
+              "input": 1,
+              "cachedInput": 0.02,
+              "output": 4
+            },
+            "weekend": {
+              "input": 2,
+              "cachedInput": 0.04,
+              "output": 8
+            }
           }
         },
         "perf": null,
-        "notes": ["快照时间 2026-10-18 百炼模型市场实时数据", "另有 Token Plan 套餐（见套餐页）"],
+        "notes": [
+          "快照时间 2026-10-18 百炼模型市场实时数据",
+          "另有 Token Plan 套餐（见套餐页）"
+        ],
         "warnings": []
       },
       {
@@ -54,13 +85,27 @@
           "kind": "time-window",
           "note": "与阿里云百炼完全同价、峰谷时段相同（北京时间凌晨 2-8 点闲时）",
           "buckets": {
-            "workdayDay": { "input": 2, "cachedInput": 0.04, "output": 8 },
-            "workdayNight": { "input": 1, "cachedInput": 0.02, "output": 4 },
-            "weekend": { "input": 2, "cachedInput": 0.04, "output": 8 }
+            "workdayDay": {
+              "input": 2,
+              "cachedInput": 0.04,
+              "output": 8
+            },
+            "workdayNight": {
+              "input": 1,
+              "cachedInput": 0.02,
+              "output": 4
+            },
+            "weekend": {
+              "input": 2,
+              "cachedInput": 0.04,
+              "output": 8
+            }
           }
         },
         "perf": null,
-        "notes": ["参照行：价格与百炼一致"],
+        "notes": [
+          "参照行：价格与百炼一致"
+        ],
         "warnings": []
       },
       {
@@ -69,9 +114,23 @@
         "modelName": "deeprelay/deepseek-v4.1-flash-fast",
         "variant": "Fast 变体",
         "currency": "USD",
-        "pricing": { "kind": "constant", "input": 0.60, "cachedInput": 0.012, "output": 2.40 },
-        "perf": { "tps": 583, "ttftSec": 0.6, "successRate": null, "latencySec": null, "source": "deeprelay 模型页 7 天 p50", "measuredAt": "2026-12-03" },
-        "notes": ["速度 +158% 但贵 5-10 倍"],
+        "pricing": {
+          "kind": "constant",
+          "input": 0.6,
+          "cachedInput": 0.012,
+          "output": 2.4
+        },
+        "perf": {
+          "tps": 583,
+          "ttftSec": 0.6,
+          "successRate": null,
+          "latencySec": null,
+          "source": "deeprelay 模型页 7 天 p50",
+          "measuredAt": "2026-12-03"
+        },
+        "notes": [
+          "速度 +158% 但贵 5-10 倍"
+        ],
         "warnings": []
       },
       {
@@ -80,9 +139,16 @@
         "modelName": "deepseek-v4.1-flash-1017",
         "variant": "standard（原版权重）",
         "currency": "USD",
-        "pricing": { "kind": "constant", "input": 0.120, "cachedInput": 0.019, "output": 0.450 },
+        "pricing": {
+          "kind": "constant",
+          "input": 0.12,
+          "cachedInput": 0.019,
+          "output": 0.45
+        },
         "perf": null,
-        "notes": ["与 fast 变体价差 12 倍"],
+        "notes": [
+          "与 fast 变体价差 12 倍"
+        ],
         "warnings": []
       },
       {
@@ -91,7 +157,12 @@
         "modelName": "deepseek-v4.1-flash-abliterated",
         "variant": "abliterated",
         "currency": "USD",
-        "pricing": { "kind": "constant", "input": 0.120, "cachedInput": null, "output": 0.450 },
+        "pricing": {
+          "kind": "constant",
+          "input": 0.12,
+          "cachedInput": null,
+          "output": 0.45
+        },
         "perf": null,
         "notes": [],
         "warnings": []
@@ -187,16 +258,60 @@
         "currency": "CNY",
         "mechanism": "credits-expire",
         "tiers": [
-          { "id": "lite", "name": "Lite", "monthlyFee": 39, "newCustomerFee": 19.5, "creditsPerMonth": 20000, "costPerCredit": 0.00195, "breakevenUtil": 19.5 },
-          { "id": "essential", "name": "Essential", "monthlyFee": 79, "newCustomerFee": 39.5, "creditsPerMonth": 45000, "costPerCredit": 0.00176, "breakevenUtil": 17.6 },
-          { "id": "standard", "name": "Standard", "monthlyFee": 139, "creditsPerMonth": 80000, "costPerCredit": 0.00174, "breakevenUtil": 17.4 },
-          { "id": "pro", "name": "Pro", "monthlyFee": 312, "creditsPerMonth": 200000, "costPerCredit": 0.00156, "breakevenUtil": 15.6 },
-          { "id": "topup-pack", "name": "用量包", "monthlyFee": 100, "creditsPerMonth": 20000, "costPerCredit": 0.005, "breakevenUtil": null, "note": "仅救急" }
+          {
+            "id": "lite",
+            "name": "Lite",
+            "monthlyFee": 39,
+            "newCustomerFee": 19.5,
+            "creditsPerMonth": 20000,
+            "costPerCredit": 0.00195,
+            "breakevenUtil": 19.5
+          },
+          {
+            "id": "essential",
+            "name": "Essential",
+            "monthlyFee": 79,
+            "newCustomerFee": 39.5,
+            "creditsPerMonth": 45000,
+            "costPerCredit": 0.00176,
+            "breakevenUtil": 17.6
+          },
+          {
+            "id": "standard",
+            "name": "Standard",
+            "monthlyFee": 139,
+            "creditsPerMonth": 80000,
+            "costPerCredit": 0.00174,
+            "breakevenUtil": 17.4
+          },
+          {
+            "id": "pro",
+            "name": "Pro",
+            "monthlyFee": 312,
+            "creditsPerMonth": 200000,
+            "costPerCredit": 0.00156,
+            "breakevenUtil": 15.6
+          },
+          {
+            "id": "topup-pack",
+            "name": "用量包",
+            "monthlyFee": 100,
+            "creditsPerMonth": 20000,
+            "costPerCredit": 0.005,
+            "breakevenUtil": null,
+            "note": "仅救急"
+          }
         ],
         "rules": {
           "creditFaceValue": "1 Credit ≈ ¥0.01 目录价面值（官方示例反推，推断值）",
           "nightDiscount": "每晚 22:00-08:00 DeepSeek 全系 Credits 5 折（比按量闲时窗口宽）",
-          "hardConstraints": ["仅限编程/智能体工具交互使用，禁止自动化批量调用", "额度用尽即阻断，不转按量", "个人版不可退订/降配", "数据用于训练（团队版不训练）", "仅华北2北京"],
+          "hardConstraints": [
+            "仅限编程/智能体工具交互使用，禁止自动化批量调用",
+            "额度用尽即阻断，不转按量",
+            "个人版不可退订/降配",
+            "数据用于训练（团队版不训练）",
+            "仅华北2北京"
+          ],
           "covers": "deepseek-v4.1-flash / -1017"
         }
       },
@@ -207,8 +322,24 @@
         "currency": "USD",
         "mechanism": "flat-allowance",
         "tiers": [
-          { "id": "base", "name": "Base", "monthlyFee": 0.99, "allowanceInputM": 500, "allowanceOutputM": 50, "weeklyCapInputM": 125, "weeklyCapOutputM": 12.5 },
-          { "id": "plus", "name": "Plus", "monthlyFee": 4.99, "allowanceInputM": 2500, "allowanceOutputM": 250, "weeklyCapInputM": 625, "weeklyCapOutputM": 62.5 }
+          {
+            "id": "base",
+            "name": "Base",
+            "monthlyFee": 0.99,
+            "allowanceInputM": 500,
+            "allowanceOutputM": 50,
+            "weeklyCapInputM": 125,
+            "weeklyCapOutputM": 12.5
+          },
+          {
+            "id": "plus",
+            "name": "Plus",
+            "monthlyFee": 4.99,
+            "allowanceInputM": 2500,
+            "allowanceOutputM": 250,
+            "weeklyCapInputM": 625,
+            "weeklyCapOutputM": 62.5
+          }
         ],
         "rules": {
           "weights": "V4.1-Flash-1017 ×1、GLM 5.3 Flash ×1.75、GLM 5.3 ×12、GLM 5.4 ×12、Kimi K3.1 Pro ×30",
@@ -226,9 +357,27 @@
         "currency": "USD",
         "mechanism": "discount-window",
         "tiers": [
-          { "id": "developer", "name": "Developer", "monthlyFee": 20, "includedCredit": 20, "discount": 0.025 },
-          { "id": "growth", "name": "Growth", "monthlyFee": 50, "includedCredit": 50, "discount": 0.05 },
-          { "id": "scale", "name": "Scale", "monthlyFee": 200, "includedCredit": 200, "discount": 0.10 }
+          {
+            "id": "developer",
+            "name": "Developer",
+            "monthlyFee": 20,
+            "includedCredit": 20,
+            "discount": 0.025
+          },
+          {
+            "id": "growth",
+            "name": "Growth",
+            "monthlyFee": 50,
+            "includedCredit": 50,
+            "discount": 0.05
+          },
+          {
+            "id": "scale",
+            "name": "Scale",
+            "monthlyFee": 200,
+            "includedCredit": 200,
+            "discount": 0.1
+          }
         ],
         "rules": {
           "essence": "充值送折扣窗口：额度 1:1 永不过期，折扣 30 天有效且不叠加；小额直接 $3 起充即可",
@@ -242,10 +391,34 @@
         "currency": "USD",
         "mechanism": "bulk-credits",
         "tiers": [
-          { "id": "starter", "name": "Starter", "monthlyFee": 5, "credits": 25, "multiplier": 5.0 },
-          { "id": "plus", "name": "Plus", "monthlyFee": 10, "credits": 50, "multiplier": 5.0 },
-          { "id": "pro", "name": "Pro", "monthlyFee": 25, "credits": 125, "multiplier": 5.0 },
-          { "id": "max", "name": "Max", "monthlyFee": 50, "credits": 300, "multiplier": 6.0 }
+          {
+            "id": "starter",
+            "name": "Starter",
+            "monthlyFee": 5,
+            "credits": 25,
+            "multiplier": 5.0
+          },
+          {
+            "id": "plus",
+            "name": "Plus",
+            "monthlyFee": 10,
+            "credits": 50,
+            "multiplier": 5.0
+          },
+          {
+            "id": "pro",
+            "name": "Pro",
+            "monthlyFee": 25,
+            "credits": 125,
+            "multiplier": 5.0
+          },
+          {
+            "id": "max",
+            "name": "Max",
+            "monthlyFee": 50,
+            "credits": 300,
+            "multiplier": 6.0
+          }
         ],
         "tiersNote": "API 实时返回（subscription/plans）：Pro $25 含 $125 credit、Max $50 含 $300 credit；llms.txt/官网文案的 Pro $19.99/$110、Max 3× 与 API 不一致，以 API 为准",
         "rules": {
@@ -261,9 +434,36 @@
         "currency": "USD",
         "mechanism": "daily-free-allowance",
         "tiers": [
-          { "id": "pro", "name": "Pro", "monthlyFee": 20, "dailyFreeCredits": 700, "planCreditsPerMonth": 2000, "rpm": 100, "tpm": 1000000, "dailyTokenCap": 10000000 },
-          { "id": "max", "name": "Max", "monthlyFee": 200, "dailyFreeCredits": 7000, "planCreditsPerMonth": 20000, "rpm": 1000, "tpm": 10000000, "dailyTokenCap": 100000000 },
-          { "id": "ultra", "name": "Ultra", "monthlyFee": 2000, "dailyFreeCredits": 70000, "planCreditsPerMonth": 200000, "rpm": 10000, "tpm": 100000000, "dailyTokenCap": 1000000000 }
+          {
+            "id": "pro",
+            "name": "Pro",
+            "monthlyFee": 20,
+            "dailyFreeCredits": 700,
+            "planCreditsPerMonth": 2000,
+            "rpm": 100,
+            "tpm": 1000000,
+            "dailyTokenCap": 10000000
+          },
+          {
+            "id": "max",
+            "name": "Max",
+            "monthlyFee": 200,
+            "dailyFreeCredits": 7000,
+            "planCreditsPerMonth": 20000,
+            "rpm": 1000,
+            "tpm": 10000000,
+            "dailyTokenCap": 100000000
+          },
+          {
+            "id": "ultra",
+            "name": "Ultra",
+            "monthlyFee": 2000,
+            "dailyFreeCredits": 70000,
+            "planCreditsPerMonth": 200000,
+            "rpm": 10000,
+            "tpm": 100000000,
+            "dailyTokenCap": 1000000000
+          }
         ],
         "rules": {
           "creditValue": "1 credit = $0.01 面值，1:1 抵扣目录价",
@@ -275,9 +475,30 @@
       }
     ],
     "perfOverrides": [
-      { "rowId": "deeprelay", "tps": 226, "ttftSec": 2.0, "window": "7 天 p50，截至 00:00 UTC", "measuredAt": "2026-12-03", "note": "唯一做三源权重核验（matched 3 independent deployments）" },
-      { "rowId": "uncensored-fast", "tps": 114.8, "ttftSec": 1.1, "successRate": 97.1, "window": "24h", "measuredAt": "2026-12-03" },
-      { "rowId": "experiential", "tps": 260, "ttftSec": 0.627, "successRate": 99.9, "window": "主路 Experiential Cloud", "measuredAt": "2026-12-03" }
+      {
+        "rowId": "deeprelay",
+        "tps": 226,
+        "ttftSec": 2.0,
+        "window": "7 天 p50，截至 00:00 UTC",
+        "measuredAt": "2026-12-03",
+        "note": "唯一做三源权重核验（matched 3 independent deployments）"
+      },
+      {
+        "rowId": "uncensored-fast",
+        "tps": 114.8,
+        "ttftSec": 1.1,
+        "successRate": 97.1,
+        "window": "24h",
+        "measuredAt": "2026-12-03"
+      },
+      {
+        "rowId": "experiential",
+        "tps": 260,
+        "ttftSec": 0.627,
+        "successRate": 99.9,
+        "window": "主路 Experiential Cloud",
+        "measuredAt": "2026-12-03"
+      }
     ],
     "nonStandardWarnings": [
       "OpenGateway max_output 仅 64K（官方 384K）",
@@ -288,10 +509,39 @@
       "OpenGateway Eco/UltraFast 不公布吞吐/TTFT（五家网关唯一），−90% 价格可能意味着排队/共享算力"
     ],
     "experientialWaterfall": [
-      { "rank": 1, "provider": "Azure Foundry via Experiential Cloud", "input": 0.38, "output": 1.50, "uptime": 99.8, "tps": 236, "ttftMs": 882 },
-      { "rank": 2, "provider": "Experiential Cloud", "input": 0.30, "output": 1.20, "uptime": 99.9, "tps": 260, "ttftMs": 627 },
-      { "rank": 3, "provider": "reka via Experiential Cloud", "input": 0.15, "output": 0.60, "uptime": 100, "tps": 76.9, "ttftMs": 1240 }
+      {
+        "rank": 1,
+        "provider": "Azure Foundry via Experiential Cloud",
+        "input": 0.38,
+        "output": 1.5,
+        "uptime": 99.8,
+        "tps": 236,
+        "ttftMs": 882
+      },
+      {
+        "rank": 2,
+        "provider": "Experiential Cloud",
+        "input": 0.3,
+        "output": 1.2,
+        "uptime": 99.9,
+        "tps": 260,
+        "ttftMs": 627
+      },
+      {
+        "rank": 3,
+        "provider": "reka via Experiential Cloud",
+        "input": 0.15,
+        "output": 0.6,
+        "uptime": 100,
+        "tps": 76.9,
+        "ttftMs": 1240
+      }
     ],
-    "crowllmPromo": { "topupBonusPercent": 100, "endsAt": 1798750800, "endsAtHuman": "2026-02-03（UTC）", "note": "充值 +100% 加赠：PAYG 实际成本再减半" }
+    "crowllmPromo": {
+      "topupBonusPercent": 100,
+      "endsAt": 1798750800,
+      "endsAtHuman": "2026-12-31（UTC）",
+      "note": "充值 +100% 加赠：PAYG 实际成本再减半"
+    }
   }
 }

@@ -76,8 +76,12 @@ export default function MethodologyPage() {
           <div className="rounded-lg border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
             <h3 className="font-medium">价格口径</h3>
             <ul className="mt-2 space-y-1 text-xs leading-5">
-              <li>· 统一为 <b>USD / 百万 tokens</b>；人民币渠道（百炼/硅基）按 {data.cnyPerUsd} 折算对比，同时展示人民币原价。</li>
-              <li>· 峰谷分行展示并注明时区：<b>三套定义不可混用</b>——官方/deeprelay = UTC 01-04+06-10 工作日；百炼/硅基 = 北京时间凌晨 2-8 每天；OpenGateway UltraFast = KST 分时段。</li>
+              <li>· 统一为 <b>USD / 百万 tokens</b>；人民币渠道（官方/百炼/硅基）按 {data.cnyPerUsd} 折算对比，同时展示人民币原价。</li>
+              <li>· 官方 DeepSeek 以<b>中文官方页人民币价为权威口径</b>：输入 ¥2/¥1、缓存命中 <b>¥0.04/¥0.02</b>、输出 ¥8/¥4（峰/闲）；美元价 $0.30/$0.006/$1.20 为等值换算。此前按美元折算的缓存价 ¥0.044 有尾差，已废弃。</li>
+              <li>· 峰值时段以<b>北京时间工作日 9:00-12:00 + 14:00-18:00</b>为准；英文页的 UTC 01-04/06-10 是同一时段的 UTC 表达，不是第二套窗口。</li>
+              <li>· 峰谷分行展示并注明时区：<b>三套定义不可混用</b>——官方（北京时间工作日白天）/deeprelay（同时段的 UTC 表达）；百炼/硅基 = 北京时间凌晨 2-8 每天；OpenGateway UltraFast = KST 分时段。OpenCode/UncensoredLabs/CrowLLM/Experiential 不分峰谷。</li>
+              <li>· ⚠️ 旧模型 <b>deepseek-chat（V3 时代）已下线下架</b>——旧资料里的「输入¥2/输出¥8/缓存命中¥0.5」全部作废；官方当前仅 deepseek-flash 与 deepseek-v4-pro 两个模型（缓存命中现价 ¥0.04/¥0.02，比旧价便宜 12.5-25 倍）。</li>
+              <li>· OpenCode Go 的「$100/月面额」<b>计值口径未明确</b>（按目录价 $0.30/$1.20 还是 6 折价 $0.12/$0.48 折算，console/go 未写明）——本站点不替它选边，计算器按保守口径（6 折价）估算并全程标注「待确认」。</li>
               <li>· 百炼 Token Plan 的「1 Credit = ¥0.01 面值」为<b>推断值</b>（官方示例反推，文档未明说），界面中所有相关结论均已标注。</li>
               <li>· CrowLLM 价格由公开 API 的 model_ratio 按社区通用口径（ratio × $2/M tokens）换算；llms.txt/官网文案与 API 不一致处以 API 实时返回为准。</li>
             </ul>
@@ -94,7 +98,7 @@ export default function MethodologyPage() {
             <h3 className="font-medium">计算器近似</h3>
             <ul className="mt-2 space-y-1 text-xs leading-5">
               <li>· 「峰值/夜间占比」是简化映射：你的输入直接按比例分配到工作日白天/夜间/周末三个桶，再按各家窗口定价。</li>
-              <li>· deeprelay 周上限未建模（按月额度直接抵扣）；Experiential 按 30 天均匀分布近似。</li>
+              <li>· deeprelay 周上限未建模（按月额度直接抵扣）；Experiential 按 30 天均匀分布近似；OpenCode Go 的 5h/周滚动窗未建模（均匀用量成立，集中爆发会撞窗），超额按 PAYG 价比例折算。</li>
               <li>· CrowLLM credit 视为等价现金（永不重置）；UncensoredLabs 折扣包费用=等额 credit 不计额外成本。</li>
               <li>· 计算器的每一项近似都在结果展开明细里以「≈ 假设」标明。误差可能大于价差，精确报价以账单为准。</li>
             </ul>

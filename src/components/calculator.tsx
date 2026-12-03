@@ -145,6 +145,12 @@ export function Calculator() {
               { value: "growth", label: "Growth $50 · −5%" },
               { value: "scale", label: "Scale $200 · −10%" },
             ]} />
+          <PlanSelect label="OpenCode Go 订阅" value={toggles.opencodePlan} onChange={(v) => setT({ opencodePlan: v as Toggles["opencodePlan"] })}
+            items={[
+              { value: "none", label: "不订阅（纯 PAYG 60% off）" },
+              { value: "go", label: "Go $10/月（池 $100 面额）" },
+              { value: "go-plus", label: "Go Plus $40/月（池 $200 面额）" },
+            ]} />
           <ToggleRow label="Experiential Pro 已订阅" desc="$20/月 · 每日 700cr 免费额度" checked={toggles.experientialPro} onChange={(v) => setT({ experientialPro: v })} />
           <ToggleRow label="CrowLLM 充值 +100% 加赠" desc={`至 ${data.crowllmPromo.endsAtHuman}，PAYG 实际成本减半`} checked={toggles.crowllmBonus} onChange={(v) => setT({ crowllmBonus: v })} />
           <ToggleRow label="OpenGateway Eco 大输入翻倍" desc="单请求总输入 >256K tokens 时价格 ×2" checked={toggles.ogwEcoDoubled} onChange={(v) => setT({ ogwEcoDoubled: v })} />
@@ -226,7 +232,7 @@ export function Calculator() {
         </ol>
 
         <p className="text-xs text-stone-400 dark:text-stone-500">
-          单位：美元/月。人民币渠道按 {data.cnyPerUsd} 折算对比（推断/约定汇率）。三套峰谷定义不可混用：官方/deeprelay 为 UTC 01-04+06-10 工作日；百炼/硅基为北京时间凌晨 2-8 每天；OpenGateway 为 KST 分时段。计算器已分别建模，你的「峰值/夜间占比」是近似映射。
+          单位：美元/月。人民币渠道按 {data.cnyPerUsd} 折算对比（推断/约定汇率）。三套峰谷定义不可混用：官方为北京时间工作日 9-12+14-18 点（deeprelay 同此时段的 UTC 表达 01-04+06-10）；百炼/硅基为北京时间凌晨 2-8 每天；OpenGateway 为 KST 分时段。OpenCode/UncensoredLabs/CrowLLM/Experiential 不分峰谷。计算器已分别建模，你的「峰值/夜间占比」是近似映射。
         </p>
       </div>
     </div>

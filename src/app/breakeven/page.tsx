@@ -52,7 +52,8 @@ export default function BreakevenPage() {
           <b>CrowLLM Pro</b> 对已在其生态内的用户是纯赚（credit 永不重置 + 批发价 + 准入门槛三合一）；
           <b>Experiential Pro</b> 适合交互式编程助手（你已订阅，注意重活分流）；
           <b>百炼 Token Plan</b> 看利用率（低于 ~16-19% 不如按量），且仅限编程 agent 交互使用；
-          <b>UncensoredLabs 折扣包</b> 只对 30 天内确定的高额消费有意义。
+          <b>UncensoredLabs 折扣包</b> 只对 30 天内确定的高额消费有意义；
+          <b>OpenCode Go</b> 对 coding agent 交互消耗可能极值（$10 锁 $100 面额），但面额计值口径未确认——下单前先弄清按目录价还是 6 折价折算。
         </p>
       </section>
     </div>

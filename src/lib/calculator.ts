@@ -19,6 +19,7 @@ export interface Toggles {
   deeprelayPlan: "payg" | "base" | "plus" | "hybrid"; // flat plan
   experientialPro: boolean; // 已订阅 Pro $20
   bailianTokenPlan: "none" | "lite" | "essential" | "standard" | "pro"; // 百炼 Token Plan
+  opencodePlan: "none" | "go" | "go-plus"; // OpenCode Go 订阅（月面额池）
 }
 
 export const defaultToggles: Toggles = {
@@ -29,6 +30,7 @@ export const defaultToggles: Toggles = {
   deeprelayPlan: "hybrid",
   experientialPro: true,
   bailianTokenPlan: "none",
+  opencodePlan: "none",
 };
 
 export interface CostBreakdown {
@@ -115,12 +117,18 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
   // ---------- 1. 官方 DeepSeek PAYG ----------
   {
     const row = rowById(data, "deepseek-official");
-    const cost = timeWindowCost(input, row)!;
+    const costCny = timeWindowCost(input, row)!;
     lanes.push(lane({
       laneId: "official-payg", laneLabel: "官方 PAYG", providerId: "deepseek-official",
-      monthlyUSD: cost, nativeCurrency: "USD", nativeCost: cost,
-      breakdown: { subscriptionFee: 0, includedUsage: 0, paygCost: cost, excessCost: 0 },
-      notes: ["峰值 = UTC 01-04+06-10 工作日；周末全天闲时", "无套餐，纯按量"],
+      monthlyUSD: costCny / cny, nativeCurrency: "CNY", nativeCost: r2(costCny),
+      breakdown: { subscriptionFee: 0, includedUsage: 0, paygCost: costCny / cny, excessCost: 0 },
+      notes: [
+        "人民币计价（中文官方页为权威口径）：输入 ¥2/¥1、缓存 ¥0.04/¥0.02、输出 ¥8/¥4（峰/闲）",
+        "峰值 = 北京时间工作日 9:00-12:00 + 14:00-18:00（英文页的 UTC 01-04/06-10 是同一时段）；周末+法定节假日全天闲时",
+        "美元价 $0.30/$0.006/$1.20 为等值换算，国际结算走美元",
+        `汇率 ${cny}（推断/约定）`,
+        "⚠️ 旧资料里的 deepseek-chat（V3，缓存命中曾 ¥0.5）已下线——官方当前只有 deepseek-flash 与 deepseek-v4-pro 两个模型",
+      ],
       assumptions: ["峰值用量占比按你填的数值直接映射到峰值窗口（简化）"],
     }));
   }
@@ -218,6 +226,61 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
       notes: ["KST 分时段：0-10 点+周末全天 −70%；工作日 −30%/−50% 交错", "有 per-key 并发限制（超限 429）"],
       assumptions: ["工作日白天按 −30%/−50% 两档时长各半加权", "夜间用量近似全部落在 0-10 点 −70% 窗口"],
       warnings: ["max_output 仅 64K（官方 384K）", "速度未公开"],
+    }));
+  }
+
+  // ---------- 6.5 OpenCode PAYG（限时 60% off） ----------
+  {
+    const row = rowById(data, "opencode-payg");
+    const rates = row.pricing as RateSet & { kind: string };
+    const cost = constantCost(input, rates);
+    lanes.push(lane({
+      laneId: "opencode-payg", laneLabel: "OpenCode PAYG（60% off）", providerId: "opencode",
+      monthlyUSD: cost, nativeCurrency: "USD", nativeCost: cost,
+      breakdown: { subscriptionFee: 0, includedUsage: 0, paygCost: cost, excessCost: 0 },
+      notes: ["目录价与官方一致（$0.30/$1.20）再 6 折促销；不分峰谷", "不限客户端（任何 SDK/agent）"],
+      warnings: ["限时促销价——促销结束后成本 ×2.5（结束时间未公布）"],
+    }));
+  }
+
+  // ---------- 6.6 OpenCode Go 订阅（月面额池） ----------
+  if (t.opencodePlan !== "none") {
+    const plan = planById(data, "opencode-go");
+    const tier = plan.tiers.find((x) => x.id === t.opencodePlan)!;
+    const fee = tier.monthlyFee as number;
+    const pool = tier.monthlyLimitUsd as number;
+    const row = rowById(data, "opencode-payg");
+    const saleRates = row.pricing as RateSet & { kind: string };
+    // 用量现金成本（PAYG 6 折价）
+    const saleCost = constantCost(input, saleRates);
+    // 两种面额口径：目录价口径（宽松，额度耐用 2.5×）与 6 折价口径（保守）
+    const catalogRates: RateSet = { input: 0.3, cachedInput: 0.006, output: 1.2 };
+    const faceCatalog = constantCost(input, catalogRates);
+    const faceSale = saleCost;
+    const inPoolConservative = faceSale <= pool;
+    const inPoolOptimistic = faceCatalog <= pool;
+    // 成本估算采用保守口径（6 折价计面额）；超额按 PAYG 价现金补缴（近似：超出比例 × 现金成本）
+    const excessRatio = inPoolConservative ? 0 : Math.max(0, (faceSale - pool) / faceSale);
+    const excessCost = r4(saleCost * excessRatio);
+    const total = r4(fee + excessCost);
+    const caliberDisagree = inPoolConservative !== inPoolOptimistic;
+    lanes.push(lane({
+      laneId: "opencode-go", laneLabel: `OpenCode ${tier.name} $${fee}/月（月面额池 $${pool}）`, providerId: "opencode",
+      monthlyUSD: total, nativeCurrency: "USD", nativeCost: total,
+      breakdown: { subscriptionFee: fee, includedUsage: Math.min(faceSale, pool), paygCost: 0, excessCost },
+      notes: [
+        `面额口径【待确认】：官方未写明 $${pool}/月面额按目录价 $0.30/$1.20 还是 6 折价 $0.12/$0.48 折算`,
+        `保守口径（6 折价折算）：本月用量面值 $${r2(faceSale)}，池 $${pool} → ${inPoolConservative ? "全部消化，边际 $0" : `超额 $${excessCost} 按 PAYG 价补缴`}`,
+        `宽松口径（目录价折算）：面值 $${r2(faceCatalog)} → ${inPoolOptimistic ? "也能全部消化" : "同样超额"}${caliberDisagree ? " ⚠️ 两种口径结论相反！" : ""}`,
+        `5h 滚动窗相对额度 ${Number(tier.per5h).toLocaleString()}（估算 ${(tier.est5h as number | undefined)?.toLocaleString() ?? "—"} 请求/5h）；5h/周/月三层窗口`,
+        "硬约束：仅限 coding agent 流量（客户端须自带 user-agent + session ID；Claude Code/Codex/Pi 已验证）；DeepSeek 需在 Regions 选 Global",
+      ],
+      assumptions: [
+        "成本估算采用保守口径（6 折价计面额）；若实际按目录价计，本成本是上限",
+        "月内自由分配（不同于 Experiential 的每日清零）",
+        "5h/周滚动窗未建模——均匀用量成立，集中爆发会撞窗",
+      ],
+      warnings: caliberDisagree ? ["两种面额口径结论相反——实际成本介于本值与纯 PAYG 之间，待官方确认口径"] : [],
     }));
   }
 
@@ -477,6 +540,19 @@ export function breakevenCards(data: ProvidersData): BreakevenCard[] {
       fits: ["Claude Code/Codex 等编程 agent 交互式消耗", "能利用 22-08 五折窗口的夜间任务", "人民币结算 + 国内合规"],
       notFits: ["自动化批量调用（违反条款）", "用量不稳定（清零制，用不完浪费）", "不接受数据用于训练的场景"],
       utilizationNote: "利用率是核心指标：低于平衡点的月份不如按量",
+    });
+  }
+  {
+    const og = planById(data, "opencode-go");
+    const goT = og.tiers.find((x) => x.id === "go")!;
+    cards.push({
+      planId: og.id, planName: `OpenCode Go $${goT.monthlyFee}/月`,
+      headline: "面额口径未确认——按目录价折算则月用量超 ~$100 目录面值即回本；按 6 折价折算则超 ~$100 现金成本才回本",
+      breakeven: `与纯 PAYG（$0.12/$0.48）对比：若面额按目录价计（宽松），$10 月费在月用量 PAYG 现金成本 > $10 ÷ 0.4 = $25 时回本（目录面值 $100 = PAYG 现金 $40，反而费用上限锁死）；若按 6 折价计（保守），等同预存 $100 PAYG 额度打 1 折。⚠️ 官方未写明口径，本站点不选边——实际回本点在两者之间`,
+      mechanism: "月面额池 + 5h/周/月三层滚动窗口；仅限 coding agent 流量（须 user-agent + session ID）；达顶可开 Extra Usage 按 PAYG 价继续",
+      fits: ["Claude Code/Codex/Pi 等 coding agent 的日常交互消耗", "月内用量分布不均（池是月度自由分配，不像 Experiential 每日清零）", "想在促销期内用更低成本锁定用量上限的用户"],
+      notFits: ["非 coding 场景（无 session ID 的客户端只能用 PAYG）", "集中爆发跑批（5h 滚动窗会卡住）", "需要确定成本上限前想先弄清面额口径的决策——先去官方确认"],
+      utilizationNote: "面额口径待确认是核心不确定项：目录价口径 vs 6 折价口径相差 2.5×，决策前建议向 OpenCode 确认",
     });
   }
   return cards;

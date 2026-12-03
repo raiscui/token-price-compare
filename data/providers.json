@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T02:03:34.937Z",
+  "generatedAt": "2026-12-03T02:29:46.284Z",
   "cnyPerUsd": 7.3,
   "cnySourceNote": "DATA-SPEC.md 约定汇率，仅用于人民币渠道换算对比",
   "providers": [
@@ -82,6 +82,16 @@
       "refreshNote": "llms.txt + 模型页 HTML，Actions 解析；失败降级人工",
       "sourceUrl": "https://experientiallabs.ai/pricing",
       "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "region": "国际",
+      "payment": "信用卡",
+      "refreshMethod": "auto-html",
+      "refreshNote": "console/models 与 console/go 两页 HTML 解析",
+      "sourceUrl": "https://console.opencode.ai/models",
+      "verifiedAt": "2026-12-03"
     }
   ],
   "rows": [
@@ -89,26 +99,26 @@
       "rowId": "deepseek-official",
       "providerId": "deepseek-official",
       "modelName": "deepseek-flash (DeepSeek-V4.1-Flash-1017)",
-      "variant": "标准",
-      "currency": "USD",
+      "variant": "标准（人民币）",
+      "currency": "CNY",
       "pricing": {
         "kind": "time-window",
-        "note": "峰值 = UTC 01:00-04:00 + 06:00-10:00 仅工作日；周末与中国法定节假日全天闲时",
+        "note": "峰值 = 北京时间工作日 9:00-12:00 + 14:00-18:00（英文页的 UTC 01-04/06-10 是同一时段）；周末与中国法定节假日全天闲时",
         "buckets": {
           "workdayDay": {
-            "input": 0.3,
-            "cachedInput": 0.006,
-            "output": 1.2
+            "input": 2,
+            "cachedInput": 0.04,
+            "output": 8
           },
           "workdayNight": {
-            "input": 0.15,
-            "cachedInput": 0.003,
-            "output": 0.6
+            "input": 1,
+            "cachedInput": 0.02,
+            "output": 4
           },
           "weekend": {
-            "input": 0.15,
-            "cachedInput": 0.003,
-            "output": 0.6
+            "input": 1,
+            "cachedInput": 0.02,
+            "output": 4
           }
         }
       },
@@ -116,9 +126,10 @@
       "maxOutput": 393216,
       "perf": null,
       "notes": [
-        "并发上限 2500",
-        "纯按量 + 充值余额，无套餐",
-        "旧名 deepseek-v4-flash 已退役转路由"
+        "中文官方页人民币计价；美元价 $0.30/$0.006/$1.20（峰值）为等值换算，国际结算走美元",
+        "缓存命中 ¥0.04/¥0.02 为权威值（此前按 $0.006 折算 ¥0.044 有尾差）",
+        "并发上限 2500；纯按量 + 充值余额，无套餐",
+        "⚠️ 旧资料里的 deepseek-chat（V3 时代，缓存命中曾 ¥0.5）已下线下架——官方当前只有 deepseek-flash 与 deepseek-v4-pro 两个模型"
       ],
       "warnings": [],
       "source": "manual",
@@ -227,7 +238,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://apis.opengateway.ai/v1/models",
-      "fetchedAt": "2026-12-03T02:03:33.907Z"
+      "fetchedAt": "2026-12-03T02:29:46.269Z"
     },
     {
       "rowId": "opengateway-ultrafast",
@@ -283,7 +294,34 @@
       ],
       "source": "api",
       "sourceUrl": "https://apis.opengateway.ai/v1/models",
-      "fetchedAt": "2026-12-03T02:03:33.907Z"
+      "fetchedAt": "2026-12-03T02:29:46.269Z"
+    },
+    {
+      "rowId": "opencode-payg",
+      "providerId": "opencode",
+      "modelName": "deepseek-v4.1-flash",
+      "variant": "PAYG（限时促销）",
+      "currency": "USD",
+      "pricing": {
+        "kind": "constant",
+        "input": 0.12,
+        "cachedInput": 0.0024,
+        "output": 0.48
+      },
+      "pricingNote": "限时 60% off 促销：目录价 $0.30/$1.20（与官方目录一致）→ 现价 $0.12/$0.48，缓存 $0.0024（目录 $0.006）；不分峰谷；不限客户端（任何 SDK/agent）",
+      "perf": null,
+      "perfNote": "官方网关无独立测速（转发上游）",
+      "notes": [
+        "不限客户端，任何 SDK/agent 可用",
+        "OpenCode 官方模型网关（号称月吞吐 600 万亿 tokens）"
+      ],
+      "warnings": [
+        "限时 60% off 促销价——促销结束后成本 ×2.5",
+        "促销结束时间未公布"
+      ],
+      "source": "html",
+      "sourceUrl": "https://console.opencode.ai/models",
+      "fetchedAt": "2026-12-03T02:29:45.036Z"
     },
     {
       "rowId": "deeprelay",
@@ -328,7 +366,7 @@
       "warnings": [],
       "source": "html",
       "sourceUrl": "https://deeprelay.ai/models/deeprelay/deepseek-v4.1-flash",
-      "fetchedAt": "2026-12-03T02:03:33.255Z"
+      "fetchedAt": "2026-12-03T02:29:44.531Z"
     },
     {
       "rowId": "deeprelay-fast",
@@ -409,7 +447,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://uncensoredlabs.dev/models/deepseek-v4.1-flash-fast",
-      "fetchedAt": "2026-12-03T02:03:34.273Z"
+      "fetchedAt": "2026-12-03T02:29:44.347Z"
     },
     {
       "rowId": "uncensored-standard",
@@ -449,11 +487,11 @@
         "pro"
       ],
       "perf": {
-        "tps": 122.74,
-        "ttftSec": 11.074,
-        "successRate": 92.86,
-        "latencySec": 19.466,
-        "requestCount24h": 154554,
+        "tps": 117.37,
+        "ttftSec": 11.341,
+        "successRate": 92.8,
+        "latencySec": 19.827,
+        "requestCount24h": 161727,
         "source": "crowllm /api/perf-metrics/summary（24h）",
         "measuredAt": "2026-12-03"
       },
@@ -463,7 +501,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://crowllm.com/api/pricing",
-      "fetchedAt": "2026-12-03T02:03:34.925Z"
+      "fetchedAt": "2026-12-03T02:29:45.566Z"
     },
     {
       "fetchedAt": "2026-12-03T01:00:00Z",
@@ -509,11 +547,11 @@
         "pro"
       ],
       "perf": {
-        "tps": 101.66,
-        "ttftSec": 6.208,
-        "successRate": 96.5,
-        "latencySec": 12.059,
-        "requestCount24h": 24867,
+        "tps": 100.51,
+        "ttftSec": 6.366,
+        "successRate": 96.55,
+        "latencySec": 12.465,
+        "requestCount24h": 25467,
         "source": "crowllm /api/perf-metrics/summary（24h）",
         "measuredAt": "2026-12-03"
       },
@@ -521,7 +559,7 @@
       "warnings": [],
       "source": "api",
       "sourceUrl": "https://crowllm.com/api/pricing",
-      "fetchedAt": "2026-12-03T02:03:34.925Z"
+      "fetchedAt": "2026-12-03T02:29:45.566Z"
     },
     {
       "rowId": "experiential",
@@ -553,7 +591,7 @@
           "output": 1.2,
           "uptime": 99.9,
           "tps": 260,
-          "ttftMs": 627
+          "ttftMs": 597
         },
         {
           "rank": 3,
@@ -583,7 +621,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://platform.experientiallabs.ai/models/deepseek-v4.1-flash-1017",
-      "fetchedAt": "2026-12-03T02:03:33.494Z"
+      "fetchedAt": "2026-12-03T02:29:44.638Z"
     }
   ],
   "plans": [
@@ -809,6 +847,50 @@
         "extras": "ZDR 零数据保留可强制；BYOK 免限流不计 credit；瀑布路由 99.9% 可用",
         "freeAccount": "免费账号：10 RPM/250K TPM/1M tokens 每天共享核心模型，需 $1 信用卡验证（退还）"
       }
+    },
+    {
+      "id": "opencode-go",
+      "providerId": "opencode",
+      "name": "OpenCode Go 订阅",
+      "currency": "USD",
+      "mechanism": "月面额池：月费买每月 $ 面额额度（V4.1-Flash 用量按某口径折算面值扣池），三层滚动窗口（5h/周/月）计数；达顶可开 Extra Usage 按 PAYG 价继续扣余额。与 Experiential 的『每日清零』不同——Go 是月内自由分配。仅限 coding agent 流量。",
+      "tiers": [
+        {
+          "id": "go",
+          "name": "Go",
+          "monthlyFee": 10,
+          "monthlyLimitUsd": 100,
+          "per5h": 43300,
+          "est5h": 86700
+        },
+        {
+          "id": "go-plus",
+          "name": "Go Plus",
+          "monthlyFee": 40,
+          "monthlyLimitUsd": 200,
+          "per5h": 86700
+        },
+        {
+          "id": "go-teams",
+          "name": "Go Teams",
+          "monthlyFee": 20,
+          "perMember": true,
+          "minMembers": 2,
+          "premiumPerModel": 5
+        }
+      ],
+      "tiersNote": "$100/月面额的计值口径未明确——按目录价 $0.30/$1.20 还是 6 折促销价 $0.12/$0.48 折算，console/go 页面未写明，本站点不替它选边（计算器里两种口径都给出，默认按保守口径估算）",
+      "rules": {
+        "约束": [
+          "仅限 coding agent 流量：客户端必须自带 user-agent + session ID（Claude Code/Codex/Hermes/Pi/OpenClaw 已验证）；无 session ID 的客户端只能走 PAYG",
+          "DeepSeek 系列需在 Regions 选 Global 才可用（中国区）",
+          "限额按 5h 滚动 + 周 + 月三层窗口计数；免费模型有每日请求限制，Go 用户超限可回落免费模型",
+          "隐私：默认屏蔽会拿请求训练的付费端点"
+        ],
+        "计费": "达顶后可开 Extra Usage 用余额按 PAYG 价继续；Go Teams 默认开启 Extra Usage",
+        "取消与退款": "随时取消，已付周期内保持有效；14 天内且几乎未用量可退"
+      },
+      "tiersSource": "html-live"
     }
   ],
   "crowllmPromo": {
@@ -852,7 +934,10 @@
     "UncensoredLabs fast 价格低于成本线（约官方 1/10），权重真实性未经第三方核验（标注 original weights）",
     "deeprelay 是唯一三源权重核验（matched 3 independent deployments）",
     "Experiential 目录价含路由瀑布：低价 reka 路 76.9 tok/s 明显慢于主路 260 tok/s",
-    "OpenGateway Eco/UltraFast 不公布吞吐/TTFT（五家网关唯一），−90% 价格可能意味着排队/共享算力"
+    "OpenGateway Eco/UltraFast 不公布吞吐/TTFT（五家网关唯一），−90% 价格可能意味着排队/共享算力",
+    "官方 deepseek-chat（V3 时代旧模型）已下线——旧资料里的缓存命中 ¥0.5 等价格全部作废，勿引用",
+    "OpenCode Go 仅限 coding agent 流量（须 user-agent + session ID）；$100 月面额计值口径未明确（待确认）",
+    "OpenCode PAYG 限时 60% off 促销价，目录价与官方一致——促销结束后成本 ×2.5"
   ],
   "meta": {
     "refreshCapability": {
@@ -863,7 +948,8 @@
       "experiential": "auto-html",
       "deepseek-official": "manual",
       "bailian": "manual",
-      "siliconflow": "manual"
+      "siliconflow": "manual",
+      "opencode": "auto-html"
     },
     "warnings": [
       "crowllm pricing 未找到 deepseek-v4.1-flash-1017:free"

@@ -3,7 +3,7 @@
 同一个模型（DeepSeek-V4.1-Flash-1017，1M 上下文）在 **8 个平台/网关** 的价格、实测速度与套餐机制对比。
 静态站点，托管于 GitHub Pages：**https://raiscui.github.io/token-price-compare/**
 
-覆盖渠道：官方 DeepSeek API、阿里云百炼（含 Token Plan）、硅基流动（参照）、OpenGateway（Eco/UltraFast）、deeprelay（PAYG + flat plan）、UncensoredLabs（standard/fast + 30 天折扣包）、CrowLLM（多渠道 + 订阅）、Experiential Labs（限额免费 + 超额目录价）。
+覆盖渠道：官方 DeepSeek API（人民币口径）、阿里云百炼（含 Token Plan）、硅基流动（参照）、OpenGateway（Eco/UltraFast）、OpenCode（PAYG 60% off + Go 订阅）、deeprelay（PAYG + flat plan）、UncensoredLabs（standard/fast + 30 天折扣包）、CrowLLM（多渠道 + 订阅）、Experiential Labs（限额免费 + 超额目录价）。
 
 ## 页面
 
@@ -38,6 +38,7 @@ scripts/fetch-providers.mjs
 ├── deeprelay    模型页 HTML                         容错解析（价格/TTFT/tps 锚点）
 ├── UncensoredLabs 模型页 HTML                       容错解析（schema.org JSON-LD + 文本锚点）
 ├── Experiential  模型页 HTML                        容错解析（瀑布路由价格/速度）
+├── OpenCode     console/models + console/go HTML   容错解析（促销价 + Go 订阅限额）
 └── 手工段        data/manual/seed.json              官方/百炼/硅基 + 套餐规则 + perf override + 非标警告
         ↓ merge（live 覆盖旧值；手工 override 最后应用；失败保留旧数据 + warning）
 data/providers.json  ← 运行时唯一数据源（UI 全部从这里读）

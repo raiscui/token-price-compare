@@ -30,12 +30,6 @@ const inputA = { monthlyInputM: 100, monthlyOutputM: 20, cacheHitRate: 0.5, peak
 const togglesA = { ...defaultToggles, deeprelayPlan: "hybrid", crowllmPlan: "pro", crowllmBonus: true, experientialPro: true, uncensoredPkg: "developer", bailianTokenPlan: "pro", ogwEcoDoubled: false };
 const lanesA = computeLanes(data, inputA, togglesA);
 
-// --- 手算（官方 PAYG）---
-// day: 30hit×0.006 + 30miss×0.30 + 12×1.20 = 0.18+9+14.4 = 23.58
-// night+weekend: hit 20×0.003 + miss 20×0.15 + out 8×0.60 = 0.06+3+4.8 = 7.86
-// total = 31.44
-check("A 官方 PAYG", laneCost(lanesA, "official-payg"), 31.44);
-
 // --- 手算（OpenGateway Eco）---
 // hit 50×0.0006 + miss 50×0.03 + out 20×0.12 = 0.03+1.5+2.4 = 3.93
 check("A OpenGateway Eco", laneCost(lanesA, "ogw-eco"), 3.93);
@@ -82,6 +76,29 @@ check("A 百炼 TokenPlan Pro", laneCost(lanesA, "bailian-tokenplan"), 42.74);
 // total = 18.864 ≈ 18.86
 check("A ogw ultrafast", laneCost(lanesA, "ogw-ultrafast"), 18.86);
 
+// --- 手算（官方 PAYG 人民币口径）---
+// CNY: day hit 30×0.04+miss 30×2+out 12×8 = 1.2+60+96 = 157.2
+// night+weekend: hit 20×0.02+miss 20×1+out 8×4 = 0.4+20+32 = 52.4
+// total ¥209.6 → USD 209.6/7.3 = 28.71
+check("A 官方 PAYG（人民币）", laneCost(lanesA, "official-payg"), 28.71);
+const offLaneA = lanesA.find((x) => x.laneId === "official-payg");
+const offCnyOk = offLaneA.nativeCurrency === "CNY" && Math.abs(offLaneA.nativeCost - 209.6) < 0.1;
+console.log(`${offCnyOk ? "✅" : "❌"} A 官方 native 为 ¥209.6: native=${offLaneA.nativeCost}${offLaneA.nativeCurrency}`);
+offCnyOk ? pass++ : (fail++, failures.push(`官方 native 口径错误: ${offLaneA.nativeCost}${offLaneA.nativeCurrency}`));
+
+// --- 手算（OpenCode PAYG 60% off，不分峰谷）---
+// hit 50×0.0024 + miss 50×0.12 + out 20×0.48 = 0.12+6+9.6 = 15.72
+const lanesAoc = computeLanes(data, inputA, { ...togglesA, opencodePlan: "go" });
+check("A OpenCode PAYG", laneCost(lanesAoc, "opencode-payg"), 15.72);
+
+// --- 手算（OpenCode Go $10，保守口径池内）---
+// 保守口径（6 折价计面额）: 面值 = 15.72 ≤ 池 $100 → 超额 0；总成本 = $10
+check("A OpenCode Go", laneCost(lanesAoc, "opencode-go"), 10.00, 0.01);
+const ocLaneA = lanesAoc.find((x) => x.laneId === "opencode-go");
+const ocCaliberNote = ocLaneA.notes.some((n) => n.includes("待确认"));
+console.log(`${ocCaliberNote ? "✅" : "❌"} A OpenCode Go 面额口径「待确认」提示存在`);
+ocCaliberNote ? pass++ : (fail++, failures.push("OpenCode Go 缺面额口径待确认提示"));
+
 // ============ 场景 B ============
 // 重度批量：输入 2000M / 输出 400M / 缓存命中 20% / 峰值 70% / 夜间 10%（周末 20%）
 // day: in 1400 out 280 (hit 280 miss 1120); night: in 200 out 40 (hit 40 miss 160); weekend: in 400 out 80 (hit 80 miss 320)
@@ -100,12 +117,6 @@ check("B deeprelay hybrid", laneCost(lanesB, "deeprelay-hybrid"), 296.79);
 // --- OpenGateway Eco ---
 // hit 400×0.0006 + miss 1600×0.03 + out 400×0.12 = 0.24+48+48 = 96.24
 check("B ogw eco", laneCost(lanesB, "ogw-eco"), 96.24);
-
-// --- 官方 PAYG ---
-// day: hit 280×0.006+miss 1120×0.30+out 280×1.20 = 1.68+336+336 = 673.68
-// night+weekend: hit 120×0.003+miss 480×0.15+out 120×0.60 = 0.36+72+72 = 144.36
-// total = 818.04
-check("B 官方 PAYG", laneCost(lanesB, "official-payg"), 818.04);
 
 // --- Experiential Pro（超额场景）---
 // 目录价: hit 400×0.006+miss 1600×0.30+out 400×1.20 = 2.4+480+480 = 962.4
@@ -126,6 +137,22 @@ const bpLane = lanesB.find((x) => x.laneId === "bailian-tokenplan");
 const bpBlocked = bpLane.warnings.some((w) => w.includes("阻断"));
 console.log(`${bpBlocked ? "✅" : "❌"} B 百炼 TokenPlan 超额阻断警告: ${bpBlocked}`);
 bpBlocked ? pass++ : (fail++, failures.push("百炼 TokenPlan 未出现阻断警告"));
+
+// --- 官方 PAYG B（人民币口径）---
+// CNY: day hit 280×0.04+miss 1120×2+out 280×8 = 11.2+2240+2240 = 4491.2
+// night+weekend: hit 120×0.02+miss 480×1+out 120×4 = 2.4+480+480 = 962.4
+// total ¥5453.6 → USD 747.07
+check("B 官方 PAYG（人民币）", laneCost(lanesB, "official-payg"), 747.07);
+
+// --- OpenCode PAYG B ---
+// hit 400×0.0024 + miss 1600×0.12 + out 400×0.48 = 0.96+192+192 = 384.96
+const lanesBoc = computeLanes(data, inputB, { ...togglesA, opencodePlan: "go" });
+check("B OpenCode PAYG", laneCost(lanesBoc, "opencode-payg"), 384.96);
+
+// --- OpenCode Go B（保守口径超额）---
+// 面值（6折价）= 384.96 > 池 100 → excessRatio = 284.96/384.96 = 0.74023...
+// 超额 = 384.96 × 284.96/384.96 = 284.96；总成本 = 10 + 284.96 = 294.96
+check("B OpenCode Go（超额）", laneCost(lanesBoc, "opencode-go"), 294.96);
 
 // --- 结论排序合理性 ---
 const cheapest = lanesB.filter((l) => !l.reference && !l.blocked)[0];

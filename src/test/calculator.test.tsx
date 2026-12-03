@@ -20,6 +20,7 @@ test("an agent can find and change every calculator control", async () => {
     "月输出 tokens",
     "缓存命中率",
     "deeprelay flat plan",
+    "OpenCode Go 订阅",
     "Experiential Pro 已订阅",
   ]) {
     expect(labels, `${label} is missing from the snapshot`).toContain(label);
@@ -29,6 +30,7 @@ test("an agent can find and change every calculator control", async () => {
     steps: [
       { ref: "月输入 tokens", action: "setValue", args: [200] },
       { ref: "deeprelay flat plan", action: "setValue", args: ["payg"] },
+      { ref: "OpenCode Go 订阅", action: "setValue", args: ["go"] },
     ],
   });
   expect(result.ok, result.error?.message).toBe(true);

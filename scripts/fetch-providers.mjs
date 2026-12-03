@@ -53,7 +53,7 @@ const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 // curl 子进程：部分站点按 TLS 指纹拦截 Node fetch，curl 能通过
 async function curlText(url, timeoutMs = 25000) {
   if (OFFLINE) throw new Error("offline mode");
-  const { stdout } = await execFileP("curl", ["-sL", "--max-time", String(Math.ceil(timeoutMs / 1000)), "-H", `user-agent: ${UA}`, url], { maxBuffer: 16 * 1024 * 1024 });
+  const { stdout } = await execFileP("curl", ["-sL", "--compressed", "--max-time", String(Math.ceil(timeoutMs / 1000)), "-H", `user-agent: ${UA}`, url], { maxBuffer: 16 * 1024 * 1024 });
   if (!stdout || stdout.length < 500) throw new Error(`curl empty/short response (${stdout?.length ?? 0} bytes)`);
   return stdout;
 }
@@ -375,19 +375,68 @@ async function fetchExperiential() {
   return rows;
 }
 
+async function fetchOpenCode() {
+  // console.opencode.ai 两页：/models（PAYG 价）+ /go（订阅限额）。容错解析，失败保旧数据。
+  const rows = [];
+  let goLive = null;
+  try {
+    const html = await curlText("https://console.opencode.ai/models", 60000);
+    const txt = stripHtml(html);
+    // 表格行形如: "DeepSeek V4.1 Flash 60% off List price $0.30 $0.12 List price $1.20 $0.48 List price $0.006 $0.0024 - Not listed"
+    const m = txt.match(/DeepSeek\s*V4\.1\s*Flash\s*(\d+)%\s*off\s*List\s*price\s*\$([\d.]+)\s*\$([\d.]+)\s*List\s*price\s*\$([\d.]+)\s*\$([\d.]+)\s*List\s*price\s*\$([\d.]+)\s*\$([\d.]+)/i);
+    if (!m) throw new Error("models 页价格锚点未命中（页面结构可能变了）");
+    const [, discPct, listIn, saleIn, listOut, saleOut, listCache, saleCache] = m;
+    rows.push({
+      rowId: "opencode-payg",
+      providerId: "opencode",
+      modelName: "deepseek-v4.1-flash",
+      variant: "PAYG（限时促销）",
+      currency: "USD",
+      pricing: { kind: "constant", input: Number(saleIn), cachedInput: Number(saleCache), output: Number(saleOut) },
+      pricingNote: `限时 ${discPct}% off 促销：目录价 $${listIn}/$${listOut}（与官方目录一致）→ 现价 $${saleIn}/$${saleOut}，缓存 $${saleCache}（目录 $${listCache}）；不分峰谷；不限客户端（任何 SDK/agent）`,
+      perf: null,
+      perfNote: "官方网关无独立测速（转发上游）",
+      notes: ["不限客户端，任何 SDK/agent 可用", "OpenCode 官方模型网关（号称月吞吐 600 万亿 tokens）"],
+      warnings: [`限时 ${discPct}% off 促销价——促销结束后成本 ×${round6(Number(listIn) / Number(saleIn))}`, "促销结束时间未公布"],
+      source: "html",
+      sourceUrl: "https://console.opencode.ai/models",
+      fetchedAt: new Date().toISOString(),
+    });
+  } catch (e) {
+    warn(`opencode models HTML 解析失败：${e.message}（保留既有数据）`);
+  }
+  try {
+    const html = await curlText("https://console.opencode.ai/go", 60000);
+    const txt = stripHtml(html);
+    // 表格行形如: "DeepSeek V4.1 Flash 1017 43,300 86,700 Go: 43,300; Go Plus: 86,700 $100 $200 Go: $100; Go Plus: $200"
+    const m = txt.match(/DeepSeek\s*V4\.1\s*Flash\s*1017\s*([\d,]+)\s*([\d,]+)\s*Go:\s*[\d,]+;\s*Go\s*Plus:\s*[\d,]+\s*\$([\d,]+)\s*\$([\d,]+)/i);
+    if (!m) throw new Error("go 页限额锚点未命中（页面结构可能变了）");
+    goLive = {
+      relGo: Number(m[1].replace(/,/g, "")),
+      relGoPlus: Number(m[2].replace(/,/g, "")),
+      limitGo: Number(m[3].replace(/,/g, "")),
+      limitGoPlus: Number(m[4].replace(/,/g, "")),
+    };
+  } catch (e) {
+    warn(`opencode go HTML 解析失败：${e.message}（套餐档位沿用 seed）`);
+  }
+  return { rows, goLive };
+}
+
 // ---------- merge ----------
 async function main() {
   const existing = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : null;
   const seed = SEED.manual;
 
-  let live = { rows: [], plansLive: null, promo: null };
+  let live = { rows: [], plansLive: null, promo: null, ocGo: null };
   if (!OFFLINE) {
-    const [ogw, cl, dr, unc, exp] = await Promise.all([
-      fetchOpenGateway(), fetchCrowllm(), fetchDeeprelay(), fetchUncensored(), fetchExperiential(),
+    const [ogw, cl, dr, unc, exp, oc] = await Promise.all([
+      fetchOpenGateway(), fetchCrowllm(), fetchDeeprelay(), fetchUncensored(), fetchExperiential(), fetchOpenCode(),
     ]);
-    live.rows = [...ogw, ...cl.rows, ...dr, ...unc, ...exp];
+    live.rows = [...ogw, ...cl.rows, ...dr, ...unc, ...exp, ...oc.rows];
     live.plansLive = cl.plansLive;
     live.promo = cl.promo;
+    live.ocGo = oc.goLive;
   } else {
     log("offline mode: skip all fetches");
   }
@@ -400,7 +449,7 @@ async function main() {
 
   // rows present in previous output but neither in live nor seed (e.g. first run): fine.
   // first run: seed nothing for html/api rows unless fetch failed AND no previous => hard error, never empty.
-  const mustHave = ["opengateway-eco", "opengateway-ultrafast", "crowllm-discount", "crowllm-near-official", "crowllm-free", "deeprelay", "uncensored-fast", "experiential"];
+  const mustHave = ["opengateway-eco", "opengateway-ultrafast", "crowllm-discount", "crowllm-near-official", "crowllm-free", "deeprelay", "uncensored-fast", "experiential", "opencode-payg"];
   const missing = mustHave.filter((id) => !merged.has(id));
   if (missing.length) {
     if (existing && !OFFLINE) {
@@ -440,10 +489,20 @@ async function main() {
       cl.tiersSource = "api-live";
     }
   }
+  if (live.ocGo) {
+    const og = plans.find((p) => p.id === "opencode-go");
+    if (og) {
+      const goT = og.tiers.find((t) => t.id === "go");
+      const gpT = og.tiers.find((t) => t.id === "go-plus");
+      if (goT) { goT.monthlyLimitUsd = live.ocGo.limitGo; goT.per5h = live.ocGo.relGo; }
+      if (gpT) { gpT.monthlyLimitUsd = live.ocGo.limitGoPlus; gpT.per5h = live.ocGo.relGoPlus; }
+      og.tiersSource = "html-live";
+    }
+  }
   const promo = live.promo ?? seed.crowllmPromo;
 
   const rows = [...merged.values()].sort((a, b) => {
-    const order = ["deepseek-official", "bailian", "siliconflow", "opengateway", "deeprelay", "uncensoredlabs", "crowllm", "experiential"];
+    const order = ["deepseek-official", "bailian", "siliconflow", "opengateway", "opencode", "deeprelay", "uncensoredlabs", "crowllm", "experiential"];
     return order.indexOf(a.providerId) - order.indexOf(b.providerId) || a.rowId.localeCompare(b.rowId);
   });
 
@@ -463,7 +522,7 @@ async function main() {
       refreshCapability: {
         opengateway: "auto-api", crowllm: "auto-api", deeprelay: "auto-html",
         uncensoredlabs: "auto-html", experiential: "auto-html",
-        "deepseek-official": "manual", bailian: "manual", siliconflow: "manual",
+        "deepseek-official": "manual", bailian: "manual", siliconflow: "manual", opencode: "auto-html",
       },
       warnings,
     },
@@ -493,6 +552,7 @@ function fallbackRows() {
     "crowllm-free": mk({ rowId: "crowllm-free", providerId: "crowllm", modelName: "deepseek-v4.1-flash-1017:free", variant: ":free 免费版", currency: "USD", pricing: { kind: "constant", input: 0, cachedInput: 0, output: 0 }, perf: { tps: 31.6, ttftSec: null, successRate: 3.76, latencySec: 30.3 }, notes: [], warnings: ["成功率 3.8% 基本不可用"], source: "manual-fallback", sourceUrl: "https://crowllm.com/api/pricing" }),
     "deeprelay": mk({ rowId: "deeprelay", providerId: "deeprelay", modelName: "deeprelay/deepseek-v4.1-flash", variant: "PAYG 标准", currency: "USD", pricing: { kind: "time-window", note: "峰值 = UTC 01:00-04:00 + 06:00-10:00 工作日", buckets: { workdayDay: { input: 0.12, cachedInput: 0.0024, output: 0.48 }, workdayNight: { input: 0.06, cachedInput: 0.0012, output: 0.24 }, weekend: { input: 0.06, cachedInput: 0.0012, output: 0.24 } } }, perf: { tps: 226, ttftSec: 2.0, successRate: null, latencySec: null }, notes: ["唯一三源权重核验"], warnings: [], source: "manual-fallback", sourceUrl: "https://deeprelay.ai/models/deeprelay/deepseek-v4.1-flash" }),
     "uncensored-fast": mk({ rowId: "uncensored-fast", providerId: "uncensoredlabs", modelName: "deepseek-v4.1-flash-fast", variant: "fast", currency: "USD", pricing: { kind: "constant", input: 0.010, cachedInput: 0.002, output: 0.080 }, maxOutput: 262144, perf: { tps: 114.8, ttftSec: 1.1, successRate: 97.1, latencySec: null }, notes: [], warnings: ["价格低于成本线，权重未经第三方核验"], source: "manual-fallback", sourceUrl: "https://uncensoredlabs.dev/models/deepseek-v4.1-flash-fast" }),
+    "opencode-payg": mk({ rowId: "opencode-payg", providerId: "opencode", modelName: "deepseek-v4.1-flash", variant: "PAYG（限时促销）", currency: "USD", pricing: { kind: "constant", input: 0.12, cachedInput: 0.0024, output: 0.48 }, pricingNote: "限时 60% off 促销：目录价 $0.30/$1.20 → 现价 $0.12/$0.48，缓存 $0.0024；不分峰谷；不限客户端", perf: null, perfNote: "官方网关无独立测速", notes: ["不限客户端"], warnings: ["限时 60% off 促销价——促销结束后成本 ×2.5"], source: "manual-fallback", sourceUrl: "https://console.opencode.ai/models" }),
     "experiential": mk({ rowId: "experiential", providerId: "experiential", modelName: "deepseek-v4.1-flash-1017", variant: "瀑布路由（目录价）", currency: "USD", pricing: { kind: "constant", input: 0.30, cachedInput: 0.006, output: 1.20 }, perf: { tps: 260, ttftSec: 0.627, successRate: 99.9, latencySec: null }, notes: ["每日额度内免费"], warnings: ["目录价含路由瀑布"], source: "manual-fallback", sourceUrl: "https://experientiallabs.ai/pricing" }),
   };
 }

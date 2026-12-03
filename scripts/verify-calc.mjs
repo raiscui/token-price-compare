@@ -185,6 +185,26 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
   assertBool("火山 4 档独立", ["small", "medium", "large", "max"].every((t) => ids.includes(`ark-plan-${t}`)));
 }
 
+// ============ F2. 瀑布卡片文案结构（UX 修正回归保护）============
+{
+  // 单段退化场景：allocation 单段且 free-pool → 卡片应显示「独自承接全部用量」
+  const { plans: p1 } = computePlans(data, preset1B, defaultToggles, new Set(["crowllm-starter"]));
+  const plan = p1.find((x) => x.planId === "crowllm-starter");
+  assertBool("1B crowllm-starter 单段退化（100%）", plan.allocation.length === 1 && plan.allocation[0].sharePct === 100);
+  // 多段场景结构：每段带 tokensM+sharePct+costUsd+fixedFeeUsd 四要素
+  const { plans: pArk } = computePlans(data, preset1B, defaultToggles, new Set(["ark-plan-small", "uncensored-fast"]));
+  const ark = pArk.find((x) => x.planId === "ark-plan-small");
+  assertBool("ark small 多段 ≥2 段", ark.allocation.length >= 2);
+  const seg = ark.allocation[0];
+  assertBool("段含四要素（tokensM/sharePct/costUsd/fixedFeeUsd）",
+    typeof seg.tokensM === "number" && typeof seg.sharePct === "number" && typeof seg.costUsd === "number" && typeof seg.fixedFeeUsd === "number");
+  // 固定费与流量成本分离核对：合计 = ΣfixedFee + ΣcostUsd
+  const fees = ark.allocation.reduce((s, a) => s + a.fixedFeeUsd, 0);
+  const flows = ark.allocation.reduce((s, a) => s + a.costUsd, 0);
+  check("ark small 合计 = 订阅门票 + 按量流量", fees + flows, ark.totalCostUsd, 0.005);
+  assertBool("ark small 固定费 > 0 且流量成本 > 0（分离展示有意义）", fees > 0 && flows > 0);
+}
+
 // ============ G. 独奏成本抽查（回归）============
 {
   const lanes = computeLanes(data, preset1B, defaultToggles);

@@ -57,6 +57,10 @@ test("waterfall plans render and react to usage input", async () => {
   // 独奏最便宜区域
   const status = screen.getByRole("status");
   expect(status.textContent).toContain("独奏最便宜");
+  // 瀑布卡片 UX 修正：固定费分解行 + 人话总结 + 合计分解
+  expect(document.body.textContent).toContain("固定订阅费：");
+  expect(document.body.textContent).toMatch(/独自承接全部|走 .+按量|头部 .+% 用量/);
+  expect(document.body.textContent).toContain("合计 = 订阅门票");
 });
 
 test("batch purpose excludes interactive-only lanes", async () => {

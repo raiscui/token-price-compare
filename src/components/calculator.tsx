@@ -30,7 +30,7 @@ function NumField({
         <NumberInputGroup className="flex items-stretch">
           <NumberInputDecrement aria-label={`减少${label}`} className="w-7 rounded-l-md border border-stone-300 text-stone-500 dark:border-stone-700" />
           <NumberInputControl aria-label={label} className={inputCls} />
-          {suffix && <span aria-hidden="true" className="flex items-center border-y border-stone-300 px-2 text-xs text-stone-400 dark:border-stone-700">{suffix}</span>}
+          {suffix && <span aria-hidden="true" className="flex shrink-0 items-center whitespace-nowrap border-y border-stone-300 px-1.5 text-[11px] text-stone-400 dark:border-stone-700">{suffix}</span>}
           <NumberInputIncrement aria-label={`增加${label}`} className="w-7 rounded-r-md border border-stone-300 text-stone-500 dark:border-stone-700" />
         </NumberInputGroup>
       </NumberInput>

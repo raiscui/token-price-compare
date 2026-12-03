@@ -241,7 +241,8 @@ export function Calculator() {
                           <span className={`inline-block h-2 w-2 rounded-full ${a.role === "free-pool" ? "bg-emerald-500" : a.role === "overflow-native" ? "bg-blue-400" : "bg-stone-400"}`} aria-hidden="true" />
                           <span className="font-medium">{a.laneLabel}</span>
                           <span>{a.tokensM.toLocaleString()}M tokens（{a.sharePct}%）</span>
-                          {a.role === "free-pool" && <span className="text-emerald-600 dark:text-emerald-400">边际 $0 + 固定费 ${a.fixedFeeUsd.toFixed(2)}</span>}
+                          {a.role === "free-pool" && a.costUsd <= 0 && <span className="text-emerald-600 dark:text-emerald-400">边际 $0 + 固定费 ${a.fixedFeeUsd.toFixed(2)}</span>}
+                          {a.role === "free-pool" && a.costUsd > 0 && <span>额度内边际 $0，超额部分 ${a.costUsd.toFixed(2)} + 固定费 ${a.fixedFeeUsd.toFixed(2)}</span>}
                           {a.role !== "free-pool" && <span>成本 ${a.costUsd.toFixed(2)}{a.fixedFeeUsd > 0 ? `（含固定费 $${a.fixedFeeUsd.toFixed(2)}）` : ""}</span>}
                         </li>
                       ))}

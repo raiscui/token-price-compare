@@ -348,6 +348,7 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
     }));
     const plan = planById(data, "opencode-go");
     for (const tier of plan.tiers) {
+      if (tier.monthlyLimitUsd == null) continue; // Go Teams 是按席位团队产品（min 2 人），不进个人成本计算器 lane
       const fee = tier.monthlyFee as number;
       const pool = tier.monthlyLimitUsd as number;
       // 容量：保守 6 折价口径（每 Mtok 现金成本）

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T03:53:21.860Z",
+  "generatedAt": "2026-12-03T03:56:43.559Z",
   "cnyPerUsd": 7.3,
   "cnySourceNote": "DATA-SPEC.md 约定汇率，仅用于人民币渠道换算对比",
   "providers": [
@@ -293,7 +293,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://apis.opengateway.ai/v1/models",
-      "fetchedAt": "2026-12-03T03:53:19.662Z"
+      "fetchedAt": "2026-12-03T03:56:41.896Z"
     },
     {
       "rowId": "opengateway-ultrafast",
@@ -349,7 +349,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://apis.opengateway.ai/v1/models",
-      "fetchedAt": "2026-12-03T03:53:19.662Z"
+      "fetchedAt": "2026-12-03T03:56:41.896Z"
     },
     {
       "rowId": "opencode-payg",
@@ -376,7 +376,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://console.opencode.ai/models",
-      "fetchedAt": "2026-12-03T03:53:17.643Z"
+      "fetchedAt": "2026-12-03T03:56:41.981Z"
     },
     {
       "rowId": "deeprelay",
@@ -421,7 +421,7 @@
       "warnings": [],
       "source": "html",
       "sourceUrl": "https://deeprelay.ai/models/deeprelay/deepseek-v4.1-flash",
-      "fetchedAt": "2026-12-03T03:53:17.441Z"
+      "fetchedAt": "2026-12-03T03:56:39.869Z"
     },
     {
       "rowId": "deeprelay-fast",
@@ -502,7 +502,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://uncensoredlabs.dev/models/deepseek-v4.1-flash-fast",
-      "fetchedAt": "2026-12-03T03:53:17.544Z"
+      "fetchedAt": "2026-12-03T03:56:40.139Z"
     },
     {
       "rowId": "uncensored-standard",
@@ -542,11 +542,11 @@
         "pro"
       ],
       "perf": {
-        "tps": 106.55,
-        "ttftSec": 13.104,
-        "successRate": 91.57,
-        "latencySec": 21.777,
-        "requestCount24h": 182883,
+        "tps": 106.32,
+        "ttftSec": 13.173,
+        "successRate": 91.59,
+        "latencySec": 21.834,
+        "requestCount24h": 183775,
         "source": "crowllm /api/perf-metrics/summary（24h）",
         "measuredAt": "2026-12-03"
       },
@@ -556,7 +556,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://crowllm.com/api/pricing",
-      "fetchedAt": "2026-12-03T03:53:19.252Z"
+      "fetchedAt": "2026-12-03T03:56:40.158Z"
     },
     {
       "fetchedAt": "2026-12-03T01:00:00Z",
@@ -602,11 +602,11 @@
         "pro"
       ],
       "perf": {
-        "tps": 98.65,
-        "ttftSec": 6.764,
-        "successRate": 96.61,
-        "latencySec": 13.049,
-        "requestCount24h": 26190,
+        "tps": 98.62,
+        "ttftSec": 6.767,
+        "successRate": 96.62,
+        "latencySec": 13.067,
+        "requestCount24h": 26210,
         "source": "crowllm /api/perf-metrics/summary（24h）",
         "measuredAt": "2026-12-03"
       },
@@ -614,7 +614,7 @@
       "warnings": [],
       "source": "api",
       "sourceUrl": "https://crowllm.com/api/pricing",
-      "fetchedAt": "2026-12-03T03:53:19.252Z"
+      "fetchedAt": "2026-12-03T03:56:40.158Z"
     },
     {
       "rowId": "experiential",
@@ -676,7 +676,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://platform.experientiallabs.ai/models/deepseek-v4.1-flash-1017",
-      "fetchedAt": "2026-12-03T03:53:21.848Z"
+      "fetchedAt": "2026-12-03T03:56:43.546Z"
     }
   ],
   "plans": [

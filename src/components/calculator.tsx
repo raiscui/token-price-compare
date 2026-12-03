@@ -87,6 +87,50 @@ function presetToInput(totalB: number): CalcInput {
   };
 }
 
+const SEG_COLORS = {
+  "free-pool": "bg-emerald-500",
+  "overflow-native": "bg-blue-400 dark:bg-blue-500",
+  "payg": "bg-stone-400 dark:bg-stone-500",
+} as const;
+
+const SEG_DOT_COLORS = {
+  "free-pool": "bg-emerald-500",
+  "overflow-native": "bg-blue-400",
+  "payg": "bg-stone-400",
+} as const;
+
+const NUM_MARKS = ["①", "②", "③", "④", "⑤", "⑥"];
+
+function shortLaneName(label: string): string {
+  return label
+    .replace(/UncensoredLabs fast PAYG/, "Uncensored PAYG")
+    .replace(/UncensoredLabs fast/, "Uncensored")
+    .replace(/火山方舟 Agent Plan/, "火山")
+    .replace(/百炼 Token Plan/, "百炼 TP")
+    .replace(/Experiential/, "Exp")
+    .replace(/OpenGateway/, "OGW")
+    .replace(/ 超额$/, "");
+}
+
+// 一句话总结分配策略
+function summarizePlan(allocation: import("@/lib/calculator").AllocationItem[], totalTokensM: number): string {
+  if (allocation.length === 1) {
+    const a = allocation[0];
+    if (a.role === "free-pool") return `该套餐独自承接全部 ${totalTokensM.toLocaleString()}M tokens 用量——额度内边际成本 $0，只付固定订阅费`;
+    return `全部 ${totalTokensM.toLocaleString()}M tokens 用量走 ${shortLaneName(a.laneLabel)} 按量计费`;
+  }
+  const parts: string[] = [];
+  const freeSegs = allocation.filter((a) => a.role === "free-pool");
+  const paygSegs = allocation.filter((a) => a.role !== "free-pool");
+  for (const a of freeSegs) {
+    parts.push(`头部 ${a.sharePct}% 用量（${a.tokensM.toLocaleString()}M）用 ${shortLaneName(a.laneLabel)} 套餐额度吃掉`);
+  }
+  for (const a of paygSegs) {
+    parts.push(`剩余 ${a.sharePct}%（${a.tokensM.toLocaleString()}M）走 ${shortLaneName(a.laneLabel)}${a.role === "overflow-native" ? "（本家超额）" : "按量"}`);
+  }
+  return parts.join("，") + "。";
+}
+
 export function Calculator() {
   const [input, setInput] = useState<CalcInput>({
     monthlyInputM: 100,
@@ -257,36 +301,71 @@ export function Calculator() {
                       )}
                     </div>
                   </div>
+                  {/* 一句话总结分配策略 */}
+                  <p className="px-4 pt-1.5 text-xs leading-5 text-stone-600 dark:text-stone-300">
+                    {summarizePlan(plan.allocation, totalTokensM)}
+                  </p>
                   {/* 分配瀑布 */}
                   <div className="px-4 py-3">
-                    <div className="flex h-5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800" role="img" aria-label={`分配瀑布：${plan.allocation.map((a) => `${a.laneLabel} ${a.sharePct}%`).join("，")}`}>
+                    <div className="flex h-6 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800" role="img" aria-label={`分配瀑布：${plan.allocation.map((a) => `${a.laneLabel} ${a.sharePct}%`).join("，")}`}>
                       {plan.allocation.map((a, i) => (
                         <div
                           key={a.laneId + i}
-                          className={
-                            a.role === "free-pool"
-                              ? "h-full bg-emerald-500"
-                              : a.role === "overflow-native"
-                                ? "h-full bg-blue-400 dark:bg-blue-500"
-                                : "h-full bg-stone-400 dark:bg-stone-500"
-                          }
+                          className={`flex h-full items-center justify-center overflow-hidden ${SEG_COLORS[a.role]}`}
                           style={{ width: `${Math.max(0.8, a.sharePct)}%` }}
-                          title={`${a.laneLabel}：${a.sharePct}%`}
-                        />
+                          title={`${NUM_MARKS[i] ?? i + 1} ${a.laneLabel}：${a.sharePct}%`}
+                        >
+                          {a.sharePct >= 12 && (
+                            <span className="truncate px-1 text-[10px] font-semibold text-white/95">
+                              {a.sharePct >= 30 ? `${NUM_MARKS[i] ?? i + 1} ${shortLaneName(a.laneLabel)}` : (NUM_MARKS[i] ?? i + 1)}
+                            </span>
+                          )}
+                          {a.sharePct < 12 && a.sharePct >= 3 && (
+                            <span className="text-[10px] font-semibold text-white/95">{NUM_MARKS[i] ?? i + 1}</span>
+                          )}
+                        </div>
                       ))}
                     </div>
-                    <ul className="mt-2 space-y-1">
+                    {/* 段明细：序号 + 渠道 + 承接量(占比) + 成本三要素 */}
+                    <ul className="mt-2.5 space-y-1.5">
                       {plan.allocation.map((a, i) => (
-                        <li key={a.laneId + i} className="num flex flex-wrap items-baseline gap-x-2 text-xs text-stone-600 dark:text-stone-300">
-                          <span className={`inline-block h-2 w-2 rounded-full ${a.role === "free-pool" ? "bg-emerald-500" : a.role === "overflow-native" ? "bg-blue-400" : "bg-stone-400"}`} aria-hidden="true" />
-                          <span className="font-medium">{a.laneLabel}</span>
-                          <span>{a.tokensM.toLocaleString()}M tokens（{a.sharePct}%）</span>
-                          {a.role === "free-pool" && a.costUsd <= 0 && <span className="text-emerald-600 dark:text-emerald-400">边际 $0 + 固定费 ${a.fixedFeeUsd.toFixed(2)}</span>}
-                          {a.role === "free-pool" && a.costUsd > 0 && <span>额度内边际 $0，超额部分 ${a.costUsd.toFixed(2)} + 固定费 ${a.fixedFeeUsd.toFixed(2)}</span>}
-                          {a.role !== "free-pool" && <span>成本 ${a.costUsd.toFixed(2)}{a.fixedFeeUsd > 0 ? `（含固定费 $${a.fixedFeeUsd.toFixed(2)}）` : ""}</span>}
+                        <li key={a.laneId + i} className="num flex flex-wrap items-baseline gap-x-1.5 text-xs text-stone-600 dark:text-stone-300">
+                          <span className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white ${SEG_DOT_COLORS[a.role]}`} aria-hidden="true">{i + 1}</span>
+                          <span className="font-medium text-stone-800 dark:text-stone-100">{a.laneLabel}</span>
+                          <span className="text-stone-500 dark:text-stone-400">
+                            {a.tokensM.toLocaleString()}M tokens（{a.sharePct}%）
+                          </span>
+                          <span aria-hidden="true" className="text-stone-300 dark:text-stone-600">—</span>
+                          {a.role === "free-pool" && a.costUsd <= 0 && (
+                            <span className="text-emerald-600 dark:text-emerald-400">边际 $0（含在固定费内）</span>
+                          )}
+                          {a.role === "free-pool" && a.costUsd > 0 && (
+                            <span>额度内边际 $0，超额 ${a.costUsd.toFixed(2)}</span>
+                          )}
+                          {a.role !== "free-pool" && (
+                            <span className="font-medium">${a.costUsd.toFixed(2)}</span>
+                          )}
                         </li>
                       ))}
                     </ul>
+                    {/* 固定费独立一行 + 合计分解 */}
+                    <div className="num mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-stone-100 pt-2 text-xs dark:border-stone-800">
+                      {plan.allocation.some((a) => a.fixedFeeUsd > 0) ? (
+                        <>
+                          <span className="text-stone-600 dark:text-stone-300">
+                            固定订阅费：{plan.allocation.filter((a) => a.fixedFeeUsd > 0).map((a) => `${shortLaneName(a.laneLabel)} $${a.fixedFeeUsd.toFixed(2)}/月`).join(" + ")}
+                          </span>
+                          <span className="text-stone-500 dark:text-stone-400">
+                            流量段成本：${(plan.totalCostUsd - plan.allocation.reduce((s, a) => s + a.fixedFeeUsd, 0)).toFixed(2)}
+                          </span>
+                          <span className="font-medium text-stone-700 dark:text-stone-200">
+                            合计 = 订阅门票 ${plan.allocation.reduce((s, a) => s + a.fixedFeeUsd, 0).toFixed(2)} + 按量流量 ${(plan.totalCostUsd - plan.allocation.reduce((s, a) => s + a.fixedFeeUsd, 0)).toFixed(2)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-stone-600 dark:text-stone-300">无固定订阅费——全部成本为按量流量 ${plan.totalCostUsd.toFixed(2)}</span>
+                      )}
+                    </div>
                   </div>
                 </li>
               ))}

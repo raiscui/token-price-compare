@@ -1,0 +1,124 @@
+{
+  "items": [
+    {
+      "plan_id": "agent-plan-personal-small",
+      "product": "AgentPlan",
+      "edition": "personal",
+      "tier": "small",
+      "price": 40,
+      "original_price": 40,
+      "period": "monthly",
+      "currency": "CNY"
+    },
+    {
+      "plan_id": "agent-plan-personal-medium",
+      "product": "AgentPlan",
+      "edition": "personal",
+      "tier": "medium",
+      "price": 200,
+      "original_price": 200,
+      "period": "monthly",
+      "currency": "CNY"
+    },
+    {
+      "plan_id": "agent-plan-personal-large",
+      "product": "AgentPlan",
+      "edition": "personal",
+      "tier": "large",
+      "price": 500,
+      "original_price": 500,
+      "period": "monthly",
+      "currency": "CNY"
+    },
+    {
+      "plan_id": "agent-plan-personal-max",
+      "product": "AgentPlan",
+      "edition": "personal",
+      "tier": "max",
+      "price": 1000,
+      "original_price": 1000,
+      "period": "monthly",
+      "currency": "CNY"
+    },
+    {
+      "plan_id": "agent-plan-enterprise-small",
+      "product": "AgentPlan",
+      "edition": "enterprise",
+      "tier": "small",
+      "price": 120,
+      "original_price": 120,
+      "period": "monthly",
+      "currency": "CNY"
+    },
+    {
+      "plan_id": "agent-plan-enterprise-medium",
+      "product": "AgentPlan",
+      "edition": "enterprise",
+      "tier": "medium",
+      "price": 600,
+      "original_price": 600,
+      "period": "monthly",
+      "currency": "CNY"
+    },
+    {
+      "plan_id": "agent-plan-enterprise-large",
+      "product": "AgentPlan",
+      "edition": "enterprise",
+      "tier": "large",
+      "price": 1500,
+      "original_price": 1500,
+      "period": "monthly",
+      "currency": "CNY"
+    },
+    {
+      "plan_id": "agent-plan-enterprise-max",
+      "product": "AgentPlan",
+      "edition": "enterprise",
+      "tier": "max",
+      "price": 3000,
+      "original_price": 3000,
+      "period": "monthly",
+      "currency": "CNY"
+    },
+    {
+      "plan_id": "coding-plan-personal-lite",
+      "product": "CodingPlan",
+      "edition": "personal",
+      "tier": "lite",
+      "price": 40,
+      "original_price": 40,
+      "period": "monthly",
+      "currency": "CNY"
+    },
+    {
+      "plan_id": "coding-plan-personal-pro",
+      "product": "CodingPlan",
+      "edition": "personal",
+      "tier": "pro",
+      "price": 200,
+      "original_price": 200,
+      "period": "monthly",
+      "currency": "CNY"
+    },
+    {
+      "plan_id": "coding-plan-enterprise-lite",
+      "product": "CodingPlan",
+      "edition": "enterprise",
+      "tier": "lite",
+      "price": 120,
+      "original_price": 120,
+      "period": "monthly",
+      "currency": "CNY"
+    },
+    {
+      "plan_id": "coding-plan-enterprise-pro",
+      "product": "CodingPlan",
+      "edition": "enterprise",
+      "tier": "pro",
+      "price": 600,
+      "original_price": 600,
+      "period": "monthly",
+      "currency": "CNY"
+    }
+  ]
+}

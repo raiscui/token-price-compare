@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger } from "@ui-sdk/react/accordion";
+import { Button } from "@ui-sdk/react/button";
+import { Checkbox } from "@ui-sdk/react/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field";
 import {
   NumberInput,
@@ -10,10 +12,8 @@ import {
   NumberInputGroup,
   NumberInputIncrement,
 } from "@ui-sdk/react/number-input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui-sdk/react/select";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
-import { Button } from "@ui-sdk/react/button";
-import { computeLanes, defaultToggles, type CalcInput, type Toggles } from "@/lib/calculator";
+import { computeLanes, computePlans, defaultToggles, type CalcInput, type Toggles } from "@/lib/calculator";
 import { data } from "@/lib/data";
 
 const inputCls =
@@ -60,32 +60,8 @@ function ToggleRow({
   );
 }
 
-function PlanSelect({
-  label, value, onChange, items,
-}: {
-  label: string; value: string; onChange: (v: string) => void; items: { value: string; label: string }[];
-}) {
-  return (
-    <Field>
-      <FieldLabel className="mb-1 block text-sm font-medium">{label}</FieldLabel>
-      <Select value={value} onValueChange={(v) => v && onChange(v)} items={items}>
-        <SelectTrigger className="flex w-full items-center justify-between rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-900">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent className="rounded-md border border-stone-200 bg-white p-1 shadow-lg dark:border-stone-700 dark:bg-stone-900">
-          {items.map((item) => (
-            <SelectItem key={item.value} value={item.value} className="cursor-pointer rounded px-2 py-1.5 text-sm data-highlighted:bg-stone-100 dark:data-highlighted:bg-stone-800">
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </Field>
-  );
-}
-
 interface QuickPreset {
-  totalB: number; // 月总量（B = 十亿 tokens）
+  totalB: number;
   scene: string;
 }
 
@@ -97,6 +73,8 @@ const quickPresets: QuickPreset[] = [
   { totalB: 100, scene: "团队级" },
   { totalB: 200, scene: "超强度/平台" },
 ];
+
+const r1 = (v: number) => Math.round(v * 10) / 10;
 
 // 编码场景默认比例：输入:输出 = 10:1，缓存命中率 70%，峰值 50%，夜间(22-08) 20%
 function presetToInput(totalB: number): CalcInput {
@@ -110,8 +88,6 @@ function presetToInput(totalB: number): CalcInput {
   };
 }
 
-const r1 = (v: number) => Math.round(v * 10) / 10;
-
 export function Calculator() {
   const [input, setInput] = useState<CalcInput>({
     monthlyInputM: 100,
@@ -121,22 +97,43 @@ export function Calculator() {
     nightShare: 0.2,
   });
   const [toggles, setToggles] = useState<Toggles>({ ...defaultToggles });
+  const [disabledLanes, setDisabledLanes] = useState<Set<string>>(new Set());
+  const [activePreset, setActivePreset] = useState<number | null>(null);
 
   const lanes = useMemo(() => computeLanes(data, input, toggles), [input, toggles]);
+  const activeIds = useMemo(() => {
+    const all = new Set(lanes.map((l) => l.laneId));
+    for (const id of disabledLanes) all.delete(id);
+    return all;
+  }, [lanes, disabledLanes]);
+  const { plans, baseline } = useMemo(
+    () => computePlans(data, input, toggles, activeIds),
+    [input, toggles, activeIds]
+  );
+
   const valid = input.peakShare + input.nightShare <= 1;
   const weekendShare = Math.max(0, 1 - input.peakShare - input.nightShare);
+  const totalTokensM = input.monthlyInputM + input.monthlyOutputM;
 
-  const feasibleLanes = lanes.filter((l) => !l.infeasible);
-  const infeasibleLanes = lanes.filter((l) => l.infeasible);
-  const cheapest = valid ? feasibleLanes.filter((l) => !l.reference && !l.blocked)[0] : null;
-  const maxCost = valid ? Math.max(...feasibleLanes.map((l) => l.monthlyUSD), 1) : 1;
   const set = (patch: Partial<CalcInput>) => { setActivePreset(null); setInput((s) => ({ ...s, ...patch })); };
   const setT = (patch: Partial<Toggles>) => setToggles((s) => ({ ...s, ...patch }));
-  const [activePreset, setActivePreset] = useState<number | null>(null);
   const applyPreset = (p: QuickPreset) => {
     setInput(presetToInput(p.totalB));
     setActivePreset(p.totalB);
   };
+  const toggleLane = (id: string) => {
+    setDisabledLanes((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  // 平铺展示：排除参照行与批量用途出局行之外，可行区按独奏成本排序；不可行/出局区单独展示
+  const feasibleLanes = lanes.filter((l) => !l.infeasible && !l.batchExcluded && !l.blocked);
+  const outLanes = lanes.filter((l) => l.infeasible || l.batchExcluded || l.blocked);
+  const maxCost = valid ? Math.max(...feasibleLanes.map((l) => l.monthlyUSD), 1) : 1;
+  const cheapest = valid ? feasibleLanes.filter((l) => !l.reference)[0] : null;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
@@ -177,156 +174,197 @@ export function Calculator() {
         </section>
 
         <section aria-labelledby="toggles-h" className="space-y-3 rounded-lg border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
-          <h2 id="toggles-h" className="text-sm font-semibold">套餐与开关</h2>
-          <PlanSelect label="deeprelay flat plan" value={toggles.deeprelayPlan} onChange={(v) => setT({ deeprelayPlan: v as Toggles["deeprelayPlan"] })}
-            items={[
-              { value: "hybrid", label: "Base $0.99 + 超量 PAYG（推荐）" },
-              { value: "payg", label: "纯 PAYG（不订阅）" },
-              { value: "base", label: "Base $0.99 单算" },
-              { value: "plus", label: "Plus $4.99 单算" },
-            ]} />
-          <PlanSelect label="百炼 Token Plan" value={toggles.bailianTokenPlan} onChange={(v) => setT({ bailianTokenPlan: v as Toggles["bailianTokenPlan"] })}
-            items={[
-              { value: "none", label: "不订阅" },
-              { value: "lite", label: "Lite ¥39/月" },
-              { value: "essential", label: "Essential ¥79/月" },
-              { value: "standard", label: "Standard ¥139" },
-              { value: "pro", label: "Pro ¥312" },
-            ]} />
-          <PlanSelect label="CrowLLM 订阅" value={toggles.crowllmPlan} onChange={(v) => setT({ crowllmPlan: v as Toggles["crowllmPlan"] })}
-            items={[
-              { value: "pro", label: "Pro $25（含 $125 credit）" },
-              { value: "none", label: "不订阅（付费渠道不可用）" },
-            ]} />
-          <PlanSelect label="UncensoredLabs 折扣包" value={toggles.uncensoredPkg} onChange={(v) => setT({ uncensoredPkg: v as Toggles["uncensoredPkg"] })}
-            items={[
-              { value: "none", label: "不购买（原价）" },
-              { value: "developer", label: "Developer $20 · −2.5%" },
-              { value: "growth", label: "Growth $50 · −5%" },
-              { value: "scale", label: "Scale $200 · −10%" },
-            ]} />
-          <PlanSelect label="OpenCode Go 订阅" value={toggles.opencodePlan} onChange={(v) => setT({ opencodePlan: v as Toggles["opencodePlan"] })}
-            items={[
-              { value: "none", label: "不订阅（纯 PAYG 60% off）" },
-              { value: "go", label: "Go $10/月（池 $100 面额）" },
-              { value: "go-plus", label: "Go Plus $40/月（池 $200 面额）" },
-            ]} />
-          <PlanSelect label="Experiential 订阅档" value={toggles.experientialPro ? toggles.experientialTier : "none"} onChange={(v) => v === "none" ? setT({ experientialPro: false }) : setT({ experientialPro: true, experientialTier: v as Toggles["experientialTier"] })}
-            items={[
-              { value: "pro", label: "Pro $20/月（每日 700cr≈$7 免费池）" },
-              { value: "max", label: "Max $200/月（每日 7,000cr≈$70）" },
-              { value: "ultra", label: "Ultra $2,000/月（每日 70,000cr≈$700）" },
-              { value: "none", label: "未订阅（按目录价）" },
-            ]} />
-          <ToggleRow label="CrowLLM 充值 +100% 加赠" desc={`至 ${data.crowllmPromo.endsAtHuman}，PAYG 实际成本减半`} checked={toggles.crowllmBonus} onChange={(v) => setT({ crowllmBonus: v })} />
+          <h2 id="toggles-h" className="text-sm font-semibold">用途与开关</h2>
+          <ToggleRow
+            label="自动化批量用途"
+            desc={toggles.purpose === "batch"
+              ? "已开启：百炼 Token Plan、火山 Agent Plan、OpenCode Go 等限交互流量的 lane 全部出局"
+              : "默认交互编码用途；开启后按自动化批量调用约束过滤（服务条款）"}
+            checked={toggles.purpose === "batch"}
+            onChange={(v) => setT({ purpose: v ? "batch" : "interactive" })}
+          />
+          <ToggleRow label="CrowLLM 充值 +100% 加赠" desc="至 2026-12-31（UTC），PAYG 实际成本减半" checked={toggles.crowllmBonus} onChange={(v) => setT({ crowllmBonus: v })} />
           <ToggleRow label="OpenGateway Eco 大输入翻倍" desc="单请求总输入 >256K tokens 时价格 ×2" checked={toggles.ogwEcoDoubled} onChange={(v) => setT({ ogwEcoDoubled: v })} />
         </section>
       </div>
 
       {/* 结果区 */}
-      <div className="space-y-4">
+      <div className="space-y-6">
+        {/* —— 瀑布组合方案 Top 3 —— */}
+        {valid && (
+          <section aria-labelledby="plans-h" className="space-y-3">
+            <div>
+              <h2 id="plans-h" className="text-base font-semibold">组合方案 Top 3（瀑布分配）</h2>
+              <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
+                把 {totalTokensM.toLocaleString()}M tokens/月 像倒水一样灌进各 lane 的便宜段：先填满订阅免费额度（边际 ≈$0），溢出交给全场最便宜的可行 PAYG。固定月费只有分配到量才计入。
+              </p>
+            </div>
+            <ol className="space-y-3">
+              {plans.map((plan, idx) => (
+                <li key={plan.planId + idx} className={`rounded-lg border bg-white dark:bg-stone-900 ${idx === 0 ? "border-emerald-300 dark:border-emerald-800" : "border-stone-200 dark:border-stone-800"}`}>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 pt-3">
+                    <div className="flex items-baseline gap-2">
+                      {idx === 0 && <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">最优</span>}
+                      <span className="text-sm font-semibold">{plan.title}</span>
+                    </div>
+                    <div className="num text-end">
+                      <span className="text-lg font-bold">${plan.totalCostUsd.toFixed(2)}</span>
+                      <span className="text-xs text-stone-400"> /月</span>
+                      {plan.savingsVsBaselineUsd > 0.005 && (
+                        <span className="ms-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                          比纯 PAYG 省 ${plan.savingsVsBaselineUsd.toFixed(2)}（{plan.savingsPct.toFixed(1)}%）
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {/* 分配瀑布 */}
+                  <div className="px-4 py-3">
+                    <div className="flex h-5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800" role="img" aria-label={`分配瀑布：${plan.allocation.map((a) => `${a.laneLabel} ${a.sharePct}%`).join("，")}`}>
+                      {plan.allocation.map((a, i) => (
+                        <div
+                          key={a.laneId + i}
+                          className={
+                            a.role === "free-pool"
+                              ? "h-full bg-emerald-500"
+                              : a.role === "overflow-native"
+                                ? "h-full bg-blue-400 dark:bg-blue-500"
+                                : "h-full bg-stone-400 dark:bg-stone-500"
+                          }
+                          style={{ width: `${Math.max(0.8, a.sharePct)}%` }}
+                          title={`${a.laneLabel}：${a.sharePct}%`}
+                        />
+                      ))}
+                    </div>
+                    <ul className="mt-2 space-y-1">
+                      {plan.allocation.map((a, i) => (
+                        <li key={a.laneId + i} className="num flex flex-wrap items-baseline gap-x-2 text-xs text-stone-600 dark:text-stone-300">
+                          <span className={`inline-block h-2 w-2 rounded-full ${a.role === "free-pool" ? "bg-emerald-500" : a.role === "overflow-native" ? "bg-blue-400" : "bg-stone-400"}`} aria-hidden="true" />
+                          <span className="font-medium">{a.laneLabel}</span>
+                          <span>{a.tokensM.toLocaleString()}M tokens（{a.sharePct}%）</span>
+                          {a.role === "free-pool" && <span className="text-emerald-600 dark:text-emerald-400">边际 $0 + 固定费 ${a.fixedFeeUsd.toFixed(2)}</span>}
+                          {a.role !== "free-pool" && <span>成本 ${a.costUsd.toFixed(2)}{a.fixedFeeUsd > 0 ? `（含固定费 $${a.fixedFeeUsd.toFixed(2)}）` : ""}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div className="rounded-lg border border-stone-200 bg-stone-50 px-4 py-2.5 text-xs text-stone-600 dark:border-stone-800 dark:bg-stone-900/60 dark:text-stone-300">
+              <span className="font-medium">基线对照：</span>{baseline.title} <span className="num">${baseline.totalCostUsd.toFixed(2)}/月</span>
+              （{baseline.allocation.map((a) => `${a.laneLabel} ${a.sharePct}%`).join(" + ")}）——组合方案相对它计算节省额
+            </div>
+          </section>
+        )}
+
+        {/* —— 平铺竞争：独奏成本排名 —— */}
         {cheapest && valid && (
           <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/40">
-            <div className="text-xs font-medium text-emerald-700 dark:text-emerald-300">最便宜组合</div>
+            <div className="text-xs font-medium text-emerald-700 dark:text-emerald-300">独奏最便宜（单渠道独自承接全部用量）</div>
             <div className="mt-1 text-lg font-bold text-emerald-900 dark:text-emerald-100">
               {cheapest.laneLabel} <span className="num">${cheapest.monthlyUSD.toFixed(2)}</span> /月
             </div>
             <p className="mt-1 text-xs text-emerald-800/80 dark:text-emerald-200/80">
-              参照行（百炼/硅基按量）不参与评选；点开每行看计算假设——近似模型的误差可能大于价差
+              注意：组合方案通常比独奏更省——上面 Top 3 才是推荐答案；此处排名供「只用一家」的场景参考
             </p>
           </div>
         )}
 
-        <ol className="space-y-2" aria-label="各渠道月成本排序">
-          {feasibleLanes.map((lane) => {
-            const widthPct = Math.max(2, (lane.monthlyUSD / maxCost) * 100);
-            return (
-              <li key={lane.laneId} className={`rounded-lg border bg-white dark:bg-stone-900 ${lane.blocked ? "border-stone-200 opacity-60 dark:border-stone-800" : "border-stone-200 dark:border-stone-800"}`}>
-                <Accordion>
-                  <AccordionItem value={lane.laneId}>
-                    <div className="flex items-center gap-3 px-3 py-2.5">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline gap-x-2">
-                          <span className="text-sm font-medium">{lane.laneLabel}</span>
-                          {lane.reference && <span className="rounded bg-stone-100 px-1 text-[10px] text-stone-500 dark:bg-stone-800 dark:text-stone-400">参照</span>}
-                          {lane.blocked && <span className="rounded bg-red-100 px-1 text-[10px] text-red-600 dark:bg-red-900/50 dark:text-red-300">需订阅准入</span>}
-                        </div>
-                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800" aria-hidden="true">
-                          <div className={`h-full rounded-full ${lane === cheapest ? "bg-emerald-500" : "bg-stone-400 dark:bg-stone-500"}`} style={{ width: `${widthPct}%` }} />
-                        </div>
-                      </div>
-                      <div className="num text-end">
-                        <div className="text-base font-bold">${lane.monthlyUSD.toFixed(2)}</div>
-                        {lane.nativeCurrency === "CNY" && <div className="text-xs text-stone-400">¥{lane.nativeCost.toFixed(2)}</div>}
-                      </div>
-                      <AccordionHeader className="m-0">
-                        <AccordionTrigger aria-label={`展开 ${lane.laneLabel} 的计算明细`} className="rounded p-1 text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800">
-                          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3 5l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
-                        </AccordionTrigger>
-                      </AccordionHeader>
-                    </div>
-                    <AccordionPanel>
-                      <div className="space-y-2 border-t border-stone-100 px-3 py-3 text-xs text-stone-600 dark:border-stone-800 dark:text-stone-300">
-                        {(lane.breakdown.subscriptionFee > 0 || lane.breakdown.excessCost > 0) && (
-                          <div className="num flex flex-wrap gap-x-4 gap-y-1">
-                            <span>订阅费 ${lane.breakdown.subscriptionFee.toFixed(2)}</span>
-                            {lane.breakdown.includedUsage > 0 && <span>额度内消化 ${lane.breakdown.includedUsage.toFixed(2)}</span>}
-                            {lane.breakdown.paygCost > 0 && <span>按量 ${lane.breakdown.paygCost.toFixed(2)}</span>}
-                            {lane.breakdown.excessCost > 0 && <span>超量 ${lane.breakdown.excessCost.toFixed(2)}</span>}
+        <section aria-labelledby="flat-h" className="space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <h2 id="flat-h" className="text-base font-semibold">全部价格方案平铺竞争</h2>
+            <p className="text-xs text-stone-500 dark:text-stone-400">勾选参与瀑布分配；独奏成本 = 该方案独自承接全部用量的月成本</p>
+          </div>
+          <ol className="space-y-2" aria-label="各方案独奏成本排序">
+            {lanes.filter((l) => !l.batchExcluded).map((lane) => {
+              const widthPct = Math.max(2, (lane.monthlyUSD / maxCost) * 100);
+              const checked = activeIds.has(lane.laneId);
+              const outSolo = lane.infeasible || lane.blocked;
+              return (
+                <li key={lane.laneId} className={`rounded-lg border bg-white dark:bg-stone-900 ${outSolo ? "border-red-200/70 opacity-75 dark:border-red-900/50" : "border-stone-200 dark:border-stone-800"}`}>
+                  <Accordion>
+                    <AccordionItem value={lane.laneId}>
+                      <div className="flex items-center gap-3 px-3 py-2.5">
+                        <Checkbox
+                          aria-label={`${lane.laneLabel} 参与瀑布分配`}
+                          checked={checked}
+                          onCheckedChange={() => toggleLane(lane.laneId)}
+                          className="h-4 w-4 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-baseline gap-x-2">
+                            <span className="text-sm font-medium">{lane.laneLabel}</span>
+                            {lane.reference && <span className="rounded bg-stone-100 px-1 text-[10px] text-stone-500 dark:bg-stone-800 dark:text-stone-400">参照</span>}
+                            {lane.blocked && <span className="rounded bg-red-100 px-1 text-[10px] text-red-600 dark:bg-red-900/50 dark:text-red-300">需订阅准入</span>}
+                            {lane.infeasible && <span className="rounded bg-red-100 px-1 text-[10px] text-red-600 dark:bg-red-900/50 dark:text-red-300">独奏不可行</span>}
+                            {lane.interactiveOnly && <span className="rounded bg-amber-100 px-1 text-[10px] text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">限交互</span>}
                           </div>
-                        )}
-                        {lane.notes.length > 0 && (
-                          <ul className="space-y-1">{lane.notes.map((n, i) => <li key={i}>· {n}</li>)}</ul>
-                        )}
-                        {lane.assumptions.length > 0 && (
-                          <ul className="space-y-1 text-blue-700 dark:text-blue-300">
-                            {lane.assumptions.map((n, i) => <li key={i}>≈ 假设：{n}</li>)}
-                          </ul>
-                        )}
-                        {lane.warnings.length > 0 && (
-                          <ul className="space-y-1 text-amber-600 dark:text-amber-400">
-                            {lane.warnings.map((n, i) => <li key={i}>⚠ {n}</li>)}
-                          </ul>
-                        )}
+                          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800" aria-hidden="true">
+                            <div className={`h-full rounded-full ${lane === cheapest ? "bg-emerald-500" : "bg-stone-400 dark:bg-stone-500"}`} style={{ width: `${widthPct}%` }} />
+                          </div>
+                        </div>
+                        <div className="num text-end">
+                          <div className="text-base font-bold">${lane.monthlyUSD.toFixed(2)}</div>
+                          {lane.nativeCurrency === "CNY" && <div className="text-xs text-stone-400">¥{lane.nativeCost.toFixed(2)}</div>}
+                        </div>
+                        <AccordionHeader className="m-0">
+                          <AccordionTrigger aria-label={`展开 ${lane.laneLabel} 的计算明细`} className="rounded p-1 text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800">
+                            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3 5l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+                          </AccordionTrigger>
+                        </AccordionHeader>
                       </div>
-                    </AccordionPanel>
-                  </AccordionItem>
-                </Accordion>
-              </li>
-            );
-          })}
-        </ol>
-
-        {infeasibleLanes.length > 0 && (
-          <section aria-labelledby="infeasible-h" className="space-y-2 rounded-lg border border-red-200 bg-red-50/50 p-4 dark:border-red-900/60 dark:bg-red-950/20">
-            <h2 id="infeasible-h" className="text-sm font-semibold text-red-800 dark:text-red-300">
-              供应量不足 · 不参与排名（{infeasibleLanes.length}）
-            </h2>
-            <p className="text-xs text-red-700/80 dark:text-red-300/80">
-              以下渠道的月供应上限低于你设定的用量——不是价格问题，是供应量物理上不够（额度阻断或速率封顶），因此移出排名列表：
-            </p>
-            <ul className="space-y-2">
-              {infeasibleLanes.map((lane) => (
-                <li key={lane.laneId} className="rounded-md border border-red-200/70 bg-white/70 px-3 py-2 dark:border-red-900/50 dark:bg-stone-900/60">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <span className="text-sm font-medium text-stone-700 dark:text-stone-200">{lane.laneLabel}</span>
-                    {lane.supplyM != null && (
-                      <span className="num text-xs text-red-600 dark:text-red-400">
-                        最大供应 {lane.supplyM.toLocaleString()}M tokens/月 &lt; 你的需求 {(input.monthlyInputM + input.monthlyOutputM).toLocaleString()}M tokens/月
-                      </span>
-                    )}
-                  </div>
-                  {lane.infeasibleReason && (
-                    <p className="mt-1 text-xs leading-4 text-stone-500 dark:text-stone-400">{lane.infeasibleReason}</p>
-                  )}
+                      <AccordionPanel>
+                        <div className="space-y-2 border-t border-stone-100 px-3 py-3 text-xs text-stone-600 dark:border-stone-800 dark:text-stone-300">
+                          {lane.infeasibleReason && (
+                            <p className="rounded bg-red-50 px-2 py-1.5 text-red-700 dark:bg-red-950/40 dark:text-red-300">{lane.infeasibleReason}</p>
+                          )}
+                          {(lane.breakdown.subscriptionFee > 0 || lane.breakdown.excessCost > 0) && (
+                            <div className="num flex flex-wrap gap-x-4 gap-y-1">
+                              <span>订阅费 ${lane.breakdown.subscriptionFee.toFixed(2)}</span>
+                              {lane.breakdown.includedUsage > 0 && <span>额度内消化 ${lane.breakdown.includedUsage.toFixed(2)}</span>}
+                              {lane.breakdown.paygCost > 0 && <span>按量 ${lane.breakdown.paygCost.toFixed(2)}</span>}
+                              {lane.breakdown.excessCost > 0 && <span>超量 ${lane.breakdown.excessCost.toFixed(2)}</span>}
+                            </div>
+                          )}
+                          {lane.notes.length > 0 && (
+                            <ul className="space-y-1">{lane.notes.map((n, i) => <li key={i}>· {n}</li>)}</ul>
+                          )}
+                          {lane.assumptions.length > 0 && (
+                            <ul className="space-y-1 text-blue-700 dark:text-blue-300">
+                              {lane.assumptions.map((n, i) => <li key={i}>≈ 假设：{n}</li>)}
+                            </ul>
+                          )}
+                          {lane.warnings.length > 0 && (
+                            <ul className="space-y-1 text-amber-600 dark:text-amber-400">
+                              {lane.warnings.map((n, i) => <li key={i}>⚠ {n}</li>)}
+                            </ul>
+                          )}
+                        </div>
+                      </AccordionPanel>
+                    </AccordionItem>
+                  </Accordion>
                 </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        {/* 批量用途出局说明 */}
+        {outLanes.some((l) => l.batchExcluded) && (
+          <section aria-labelledby="batch-out-h" className="rounded-lg border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
+            <h2 id="batch-out-h" className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+              批量用途出局（服务条款限制，{outLanes.filter((l) => l.batchExcluded).length} 条）
+            </h2>
+            <ul className="mt-2 space-y-1 text-xs text-amber-800/90 dark:text-amber-200/80">
+              {outLanes.filter((l) => l.batchExcluded).map((l) => (
+                <li key={l.laneId}>· {l.laneLabel}——仅限交互式编码/智能体流量，自动化批量调用违反服务条款</li>
               ))}
             </ul>
           </section>
         )}
 
         <p className="text-xs text-stone-400 dark:text-stone-500">
-          单位：美元/月。人民币渠道按 {data.cnyPerUsd} 折算对比（推断/约定汇率）。三套峰谷定义不可混用：官方为北京时间工作日 9-12+14-18 点（deeprelay 同此时段的 UTC 表达 01-04+06-10）；百炼/硅基为北京时间凌晨 2-8 每天；OpenGateway 为 KST 分时段。OpenCode/UncensoredLabs/CrowLLM/Experiential 不分峰谷。计算器已分别建模，你的「峰值/夜间占比」是近似映射。
+          单位：美元/月。人民币渠道按 {data.cnyPerUsd} 折算对比（推断/约定汇率）。三套峰谷定义不可混用：官方为北京时间工作日 9-12+14-18 点（deeprelay 同此时段的 UTC 表达 01-04+06-10）；百炼/硅基为北京时间凌晨 2-8 每天；OpenGateway 为 KST 分时段。瀑布分配是近似模型：额度消耗按混合比例均匀折算，未建模周/5h 滚动窗内的集中突发。
         </p>
       </div>
     </div>

@@ -12,7 +12,7 @@ export default function OverviewPage() {
       <section>
         <h1 className="text-xl font-bold sm:text-2xl">DeepSeek V4.1-Flash 渠道价格总览</h1>
         <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-          同一模型，9 个平台/网关，价格差最高 12 倍、速度差最高 18 倍。价格单位：<b>USD / 百万 tokens</b>（人民币渠道按 {data.cnyPerUsd} 折算展示人民币原价）。
+          同一模型，10 个平台/网关，价格差最高 12 倍、速度差最高 18 倍。价格单位：<b>USD / 百万 tokens</b>（人民币渠道按 {data.cnyPerUsd} 折算展示人民币原价）。
           点每行「来源」可看抓取时间与原始链接。
         </p>
       </section>

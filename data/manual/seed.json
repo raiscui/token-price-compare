@@ -167,6 +167,55 @@
         "perf": null,
         "notes": [],
         "warnings": []
+      },
+      {
+        "rowId": "ark-standard",
+        "providerId": "volcengine-ark",
+        "modelName": "deepseek-v4-1-flash",
+        "variant": "标准",
+        "currency": "CNY",
+        "pricing": {
+          "kind": "constant",
+          "input": 2,
+          "cachedInput": 0.04,
+          "output": 8
+        },
+        "contextWindow": 384000,
+        "maxOutput": null,
+        "perf": {},
+        "notes": [
+          "与官方目录一致，无峰谷",
+          "FlexInference 异步弹性半价",
+          "输出价横向偏高——方舟 PAYG 优势不在输出重场景"
+        ],
+        "warnings": [],
+        "source": "manual",
+        "sourceUrl": "https://www.volcengine.com/docs/82379/1544106",
+        "fetchedAt": "2026-12-03T03:00:00.000Z"
+      },
+      {
+        "rowId": "ark-economy",
+        "providerId": "volcengine-ark",
+        "modelName": "deepseek-v4-1-flash-economy",
+        "variant": "经济档（独家）",
+        "currency": "CNY",
+        "pricing": {
+          "kind": "constant",
+          "input": 1.6,
+          "cachedInput": 0.032,
+          "output": 6.4
+        },
+        "contextWindow": 384000,
+        "maxOutput": null,
+        "perf": {},
+        "notes": [
+          "方舟独家经济档，与标准版完全同权重，生成速度略慢",
+          "Batch 再半价（输入 ¥0.8/输出 ¥3.2）"
+        ],
+        "warnings": [],
+        "source": "manual",
+        "sourceUrl": "https://www.volcengine.com/docs/82379/1544106",
+        "fetchedAt": "2026-12-03T03:00:00.000Z"
       }
     ],
     "providers": [
@@ -259,6 +308,14 @@
         "refreshNote": "console/models 与 console/go 两页 HTML 解析",
         "sourceUrl": "https://console.opencode.ai/models",
         "verifiedAt": "2026-12-03"
+      },
+      {
+        "id": "volcengine-ark",
+        "name": "火山方舟",
+        "region": "中国",
+        "currency": "CNY",
+        "dataTier": "manual",
+        "notes": "arkcli 实时拉取（需登录，不进 Actions 自动刷新）；证据快照 data/evidence/ark-pricing-*.json"
       }
     ],
     "plans": [
@@ -580,6 +637,61 @@
             "数据不用于训练（区别于个人版）"
           ],
           "covers": "deepseek-v4.1-flash / -1017"
+        }
+      },
+      {
+        "id": "ark-agent-plan",
+        "providerId": "volcengine-ark",
+        "name": "火山方舟 Agent Plan 个人版",
+        "currency": "CNY",
+        "mechanism": "afp-credits-windows",
+        "tiers": [
+          {
+            "id": "small",
+            "name": "small",
+            "monthlyFee": 40,
+            "afpPerMonth": 20000,
+            "afpPer5h": 2000,
+            "afpPerWeek": 7000
+          },
+          {
+            "id": "medium",
+            "name": "medium",
+            "monthlyFee": 200,
+            "afpPerMonth": 100000,
+            "afpPer5h": null,
+            "afpPerWeek": null,
+            "note": "月 AFP 为历史基线，待核实"
+          },
+          {
+            "id": "large",
+            "name": "large",
+            "monthlyFee": 500,
+            "afpPerMonth": 250000,
+            "afpPer5h": null,
+            "afpPerWeek": null,
+            "note": "月 AFP 为历史基线，待核实"
+          },
+          {
+            "id": "max",
+            "name": "max",
+            "monthlyFee": 1000,
+            "afpPerMonth": 500000,
+            "afpPer5h": null,
+            "afpPerWeek": null,
+            "note": "月 AFP 为历史基线，待核实"
+          }
+        ],
+        "tiersNote": "small 档 500× 面值倍率为全场最高（¥40→¥20,000 面值）；企业版 small ¥120/medium ¥600/large ¥1,500/max ¥3,000 每席位",
+        "rules": {
+          "afpFaceValue": "1 AFP ≈ ¥1 目录价面值（用户实测反推，强证据待最终确认）",
+          "throughputConv": "用户实测混合模型口径 ≈¥0.24/M tokens（14 天 7.76M tokens→1,841.7 AFP）；限速 5h 窗 2,000 AFP ≈ 8.3M tokens/5h",
+          "hardConstraints": [
+            "仅限智能体交互场景",
+            "5h/周/月三层 AFP 窗口限速",
+            "deepseek-v4-1-flash 在套餐模型清单内（含 economy）"
+          ],
+          "codingPlan": "Coding Plan 是另一条产品线（lite ¥40/pro ¥200），本站暂不收录"
         }
       }
     ],

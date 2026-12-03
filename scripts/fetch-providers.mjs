@@ -502,7 +502,7 @@ async function main() {
   const promo = live.promo ?? seed.crowllmPromo;
 
   const rows = [...merged.values()].sort((a, b) => {
-    const order = ["deepseek-official", "bailian", "siliconflow", "opengateway", "opencode", "deeprelay", "uncensoredlabs", "crowllm", "experiential"];
+    const order = ["deepseek-official", "bailian", "volcengine-ark", "siliconflow", "opengateway", "opencode", "deeprelay", "uncensoredlabs", "crowllm", "experiential"];
     return order.indexOf(a.providerId) - order.indexOf(b.providerId) || a.rowId.localeCompare(b.rowId);
   });
 
@@ -522,7 +522,7 @@ async function main() {
       refreshCapability: {
         opengateway: "auto-api", crowllm: "auto-api", deeprelay: "auto-html",
         uncensoredlabs: "auto-html", experiential: "auto-html",
-        "deepseek-official": "manual", bailian: "manual", siliconflow: "manual", opencode: "auto-html",
+        "deepseek-official": "manual", bailian: "manual", siliconflow: "manual", opencode: "auto-html", "volcengine-ark": "manual",
       },
       warnings,
     },

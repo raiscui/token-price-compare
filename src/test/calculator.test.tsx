@@ -19,31 +19,53 @@ test("an agent can find and change every calculator control", async () => {
     "月输入 tokens",
     "月输出 tokens",
     "缓存命中率",
-    "deeprelay flat plan",
-    "OpenCode Go 订阅",
-    "Experiential 订阅档",
+    "自动化批量用途",
+    "CrowLLM 充值 +100% 加赠",
+    "OpenGateway Eco 大输入翻倍",
   ]) {
     expect(labels, `${label} is missing from the snapshot`).toContain(label);
   }
+  // 平铺竞争：lane checkbox 应出现在 snapshot（agent 可以勾选/取消）
+  expect(labels.some((l) => l != null && l.includes("参与瀑布分配"))).toBe(true);
+  // 旧选择器不得残留
+  expect(labels).not.toContain("deeprelay flat plan");
+  expect(labels).not.toContain("Experiential 订阅档");
+  expect(labels).not.toContain("OpenCode Go 订阅");
+  expect(labels).not.toContain("百炼 Token Plan");
 
   const result = await agent.act({
     steps: [
       { ref: "月输入 tokens", action: "setValue", args: [200] },
-      { ref: "deeprelay flat plan", action: "setValue", args: ["payg"] },
-      { ref: "OpenCode Go 订阅", action: "setValue", args: ["go"] },
       { ref: "快速档位 100B", action: "press" },
     ],
   });
   expect(result.ok, result.error?.message).toBe(true);
 
-  // 200M 输入后结果区文本应更新（重渲染）
+  // 100B 快速档位覆盖了手动输入的 200（显示带千分位）
   const input = screen.getByLabelText("月输入 tokens") as HTMLInputElement;
-  expect(input.value.replace(/,/g, "")).toBe("90909.1"); // 100B 快速档位覆盖了手动输入的 200（显示带千分位）
+  expect(input.value.replace(/,/g, "")).toBe("90909.1");
 });
 
-test("cost ordering reacts to usage input", async () => {
+test("waterfall plans render and react to usage input", async () => {
   render(<Calculator />);
+  // 瀑布 Top3 区域存在
+  expect(screen.getByText(/组合方案 Top 3/)).toBeTruthy();
+  // 基线对照存在
+  expect(document.body.textContent).toContain("纯 PAYG 基线");
+  // 平铺区存在火山方舟 lane
+  expect(document.body.textContent).toContain("火山方舟 Agent Plan small");
+  // 独奏最便宜区域
   const status = screen.getByRole("status");
-  expect(status.textContent).toContain("最便宜组合");
-  expect(status.textContent).toContain("deeprelay");
+  expect(status.textContent).toContain("独奏最便宜");
+});
+
+test("batch purpose excludes interactive-only lanes", async () => {
+  const agent = createAgent();
+  render(<Calculator />);
+  // 打开批量用途
+  const result = await agent.act({ steps: [{ ref: "自动化批量用途", action: "setChecked", args: [true] }] });
+  expect(result.ok, result.error?.message).toBe(true);
+  // 批量出局区出现
+  expect(document.body.textContent).toContain("批量用途出局");
+  expect(document.body.textContent).toContain("仅限交互式编码");
 });

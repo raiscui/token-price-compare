@@ -141,14 +141,15 @@ export default function PaygPlansPage() {
       <section>
         <h1 className="text-xl font-bold sm:text-2xl">PAYG 与套餐分区分析</h1>
         <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-          按量（PAYG）价格已在总览矩阵中。这里专注拆解 <b>6 家的套餐机制</b>——它们的计费方向完全不同：
+          按量（PAYG）价格已在总览矩阵中。这里专注拆解 <b>7 家的套餐机制</b>——它们的计费方向完全不同：
           deeprelay 是「平坦订阅+超量按量」，CrowLLM 是「批发 credit」，UncensoredLabs 是「充值送折扣窗口」，
-          Experiential 是「限额内免费+超额原价」，百炼是「credits 月度清零制」（个人版+团队坐席版），OpenCode Go 是「月面额池+滚动窗口」。
+          Experiential 是「限额内免费+超额原价」，百炼是「credits 月度清零制」（个人版+团队坐席版），OpenCode Go 是「月面额池+滚动窗口」，
+          火山方舟是「AFP 面值信用额+三层限速窗」。
         </p>
       </section>
 
       <section aria-labelledby="mech-h" className="rounded-lg border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
-        <h2 id="mech-h" className="text-sm font-semibold">30 秒看懂六种机制</h2>
+        <h2 id="mech-h" className="text-sm font-semibold">30 秒看懂七种机制</h2>
         <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {[
             { t: "flat plan（deeprelay）", d: "月费买固定额度（500M in + 50M out），超量转 PAYG。输出超 ~4M tokens/月就回本，几乎无脑买。" },
@@ -157,6 +158,7 @@ export default function PaygPlansPage() {
             { t: "限额免费（Experiential）", d: "每日 700cr≈$7 面值内免费，超额按目录原价（别家 5-10 倍价）扣。交互使用神器，跑批灾难。" },
             { t: "credits 清零制（百炼）", d: "月付 ¥39-312 买 credits，月底清零、用尽即阻断。仅限编程 agent 交互使用，夜间五折。" },
             { t: "月面额池（OpenCode Go）", d: "$10 买 $100/月面额池（V4.1-Flash），月内自由分配 + 5h/周/月三层滚动窗。仅限 coding agent 流量。⚠️ 面额按目录价还是 6 折价折算未明确（待确认）。达顶可开 Extra Usage 按 PAYG 价继续。" },
+            { t: "AFP 信用额+限速窗（火山方舟）", d: "¥40 买 20,000 AFP/月（1 AFP≈¥1 目录面值，500× 倍率全场最高）。真正的约束是限速窗：5h 2,000 AFP——按用户实测混合口径 ≈¥240/百万 tokens 消耗速度折算。限智能体交互场景，AFP 用尽即限流不转按量。" },
           ].map((m) => (
             <div key={m.t} className="rounded-md border border-stone-100 p-3 dark:border-stone-800">
               <div className="font-medium">{m.t}</div>
@@ -175,6 +177,7 @@ export default function PaygPlansPage() {
         <h2 id="nogplan-h" className="font-semibold">没有套餐的两家</h2>
         <ul className="mt-2 space-y-1.5 text-stone-600 dark:text-stone-300">
           <li>· <b>OpenGateway</b>：纯 prepaid PAYG。Eco −90% 常时促销（"可能随时结束"）、UltraFast 分时段 −30~70%；无订阅体系，团队折扣在 Eco 上不可叠加。</li>
+          <li>· <b>火山方舟 PAYG</b>：标准（¥2/¥8/¥0.04，无峰谷）与独家 economy 经济档（¥1.6/¥6.4/¥0.032，同权重速度略慢）按量自明，套餐走上面的 Agent Plan；另有 Coding Plan（lite ¥40/pro ¥200）为独立产品线，本站暂不收录。</li>
           <li>· <b>官方 DeepSeek</b>：纯按量 + 充值余额。人民币计价（输入 ¥2/¥1、缓存 ¥0.04/¥0.02、输出 ¥8/¥4），峰值北京时间工作日 9-12+14-18 点，周末+法定节假日全天闲时——本身就是"隐形套餐"。⚠️ 旧模型 deepseek-chat（V3）已下线，官方当前只有 deepseek-flash 与 deepseek-v4-pro。</li>
         </ul>
       </section>

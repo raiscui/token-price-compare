@@ -129,15 +129,13 @@ check("B experiential pro", laneCost(lanesB, "experiential-pro"), 752.40);
 // credit $125 ≥ 2.41 → 总成本 = 25.00
 check("B crowllm pro", laneCost(lanesB, "crowllm-pro"), 25.00, 0.01);
 
-// --- 百炼 TokenPlan Pro（超额阻断场景）---
-// 面值: day hit 280×0.04+miss 1120×2+out 280×8 = 11.2+2240+2240 = 4491.2
-// night 五折: (40×0.02+160×1+40×4)/2 = (0.8+160+160)/2 = 160.4
-// weekend: 80×0.04+320×2+80×8 = 3.2+640+640 = 1283.2
-// 合计 ¥5934.8 = 593,480cr > 200,000cr 月额度 → 阻断警告；成本仍报 ¥312 但不可达
+// --- 百炼 TokenPlan Pro（供应量不可行场景）---
+// 保守校验（非折后峰值单价）: miss 1600×200 + hit 400×40 + out 400×800 = 320k+16k+320k = 656,000cr
+// 供应上限: Pro 200k + 5×用量包 100k = 300,000cr < 656,000cr → 不可行（出局）
 const bpLane = lanesB.find((x) => x.laneId === "bailian-tokenplan");
-const bpBlocked = bpLane.warnings.some((w) => w.includes("阻断"));
-console.log(`${bpBlocked ? "✅" : "❌"} B 百炼 TokenPlan 超额阻断警告: ${bpBlocked}`);
-bpBlocked ? pass++ : (fail++, failures.push("百炼 TokenPlan 未出现阻断警告"));
+const bpInfeasible = bpLane.infeasible === true;
+console.log(`${bpInfeasible ? "✅" : "❌"} B 百炼 TokenPlan 供应量不可行出局: ${bpInfeasible}（供应 ${bpLane.supplyM}M tokens/月）`);
+bpInfeasible ? pass++ : (fail++, failures.push("百炼 TokenPlan 未标记 infeasible"));
 
 // --- 官方 PAYG B（人民币口径）---
 // CNY: day hit 280×0.04+miss 1120×2+out 280×8 = 11.2+2240+2240 = 4491.2
@@ -155,46 +153,82 @@ check("B OpenCode PAYG", laneCost(lanesBoc, "opencode-payg"), 384.96);
 // 超额 = 384.96 × 284.96/384.96 = 284.96；总成本 = 10 + 284.96 = 294.96
 check("B OpenCode Go（超额）", laneCost(lanesBoc, "opencode-go"), 294.96);
 
-// ============ 场景 C/D：Quick Setup 高档（100B / 200B tokens/月） ============
+// ============ 场景 C/D：Quick Setup 高档（100B / 200B tokens/月）+ 供应量分层 ============
 // 快速档位假设：输入:输出=10:1、缓存命中 70%、峰值 50%、夜间 20%（周末 30%）
 // 100B: in 90909.1M / out 9090.9M；200B: in 181818.2M / out 18181.8M
 const preset100B = { monthlyInputM: 90909.1, monthlyOutputM: 9090.9, cacheHitRate: 0.7, peakShare: 0.5, nightShare: 0.2 };
 const preset200B = { monthlyInputM: 181818.2, monthlyOutputM: 18181.8, cacheHitRate: 0.7, peakShare: 0.5, nightShare: 0.2 };
 const baseToggles = { ...defaultToggles, crowllmPlan: "none" };
 
-// --- 100B Experiential 三档手算 ---
-// 目录价 gross: hit 63636.4×0.006+miss 27272.7×0.30+out 9090.9×1.20 = 381.82+8181.81+10909.08 = 19472.72
-// Pro $20: 免费池 700cr×30 = $210；超出 19262.72；credits $20 抵扣 → 现金 19242.72；总 = 19262.72
-// Max $200: 免费池 $2100；超出 17372.72；credits $200 抵扣 → 现金 17172.72；总 = 17372.72
-// Ultra $2000: 免费池 $21000 ≥ gross → 现金 0；总 = 2000.00（打满 ~92.6% 日池）
-for (const [tier, expected] of [["pro", 19262.72], ["max", 17372.72], ["ultra", 2000.00]]) {
+function assertBool(name, cond, extra = "") {
+  console.log(`${cond ? "✅" : "❌"} ${name}${extra ? `（${extra}）` : ""}`);
+  cond ? pass++ : (fail++, failures.push(name));
+}
+
+// --- Experiential 供应量上限：Pro 300M / Max 3B / Ultra 30B（每日 tokens 上限 × 30）---
+// 100B（总量 100,000M）远超 Ultra 30,000M → 三档全部出局；成本数字仍计算供参考但不参与排名
+for (const tier of ["pro", "max", "ultra"]) {
   const lanes = computeLanes(data, preset100B, { ...baseToggles, experientialPro: true, experientialTier: tier });
-  check(`100B Experiential ${tier}`, laneCost(lanes, "experiential-pro"), expected);
+  const lane = lanes.find((l) => l.laneId === "experiential-pro");
+  assertBool(`100B Experiential ${tier} 出局（供应 ${lane.supplyM}M < 100,000M）`, lane.infeasible === true);
 }
-
-// --- 200B Experiential 三档手算 ---
-// gross: hit 127272.7×0.006+miss 54545.5×0.30+out 18181.8×1.20 = 763.64+16363.65+21818.16 = 38945.45
-// Pro: 免费池 210；超出 38735.45；credits 20 → 现金 38715.45；总 = 38735.45
-// Max: 免费池 2100；超出 36845.45；credits 200 → 现金 36645.45；总 = 36845.45
-// Ultra: 免费池 21000；超出 17945.45；credits 2000 全用尽 → 现金 15945.45；总 = 17945.45（Ultra 也打穿）
-for (const [tier, expected] of [["pro", 38735.45], ["max", 36845.45], ["ultra", 17945.45]]) {
+// 200B 同理
+for (const tier of ["pro", "max", "ultra"]) {
   const lanes = computeLanes(data, preset200B, { ...baseToggles, experientialPro: true, experientialTier: tier });
-  check(`200B Experiential ${tier}`, laneCost(lanes, "experiential-pro"), expected);
+  const lane = lanes.find((l) => l.laneId === "experiential-pro");
+  assertBool(`200B Experiential ${tier} 出局`, lane.infeasible === true);
 }
+// 小用量回归：50B（Ultra 30B 也出局）/ 1B 验证见下
+const preset1B = { monthlyInputM: 909.1, monthlyOutputM: 90.9, cacheHitRate: 0.7, peakShare: 0.5, nightShare: 0.2 };
+const lanes1Bu = computeLanes(data, preset1B, { ...baseToggles, experientialPro: true, experientialTier: "ultra" });
+assertBool("1B Experiential Ultra 回归可行区", lanes1Bu.find((l) => l.laneId === "experiential-pro").infeasible !== true);
+const lanes1Bp = computeLanes(data, preset1B, { ...baseToggles, experientialPro: true, experientialTier: "pro" });
+// Pro 上限 300M/月 < 1000M → 1B 场景 Pro 也出局（物理限速，非价格问题）
+assertBool("1B Experiential Pro 出局（300M < 1000M）", lanes1Bp.find((l) => l.laneId === "experiential-pro").infeasible === true);
 
-// --- 高档排序合理性 ---
-// 100B: Ultra($2000) 应显著低于 Max($17372)；200B: Ultra($17945) 仍低于 Max($36845)
-const l100u = computeLanes(data, preset100B, { ...baseToggles, experientialTier: "ultra" });
-const l100m = computeLanes(data, preset100B, { ...baseToggles, experientialTier: "max" });
-const ultraBeatsMax100 = laneCost(l100u, "experiential-pro") < laneCost(l100m, "experiential-pro");
-console.log(`${ultraBeatsMax100 ? "✅" : "❌"} 100B Ultra 比 Max 便宜（打满每日池）`);
-ultraBeatsMax100 ? pass++ : (fail++, failures.push("100B Ultra 应比 Max 便宜"));
-// 全场视角：200B 时 uncensored-fast（原价）仍最便宜但权重未核验；ogw-eco 第二——高档套餐在此量级都不占优，排序应体现
-const l200all = computeLanes(data, preset200B, { ...baseToggles, experientialTier: "ultra" });
-const top200 = l200all.filter((l) => !l.reference && !l.blocked)[0];
-const topIsUncensored = top200.laneId === "uncensored-fast";
-console.log(`${topIsUncensored ? "✅" : "❌"} 200B 全场最便宜为 uncensored-fast（高档套餐不统治此量级）: ${top200.laneId}`);
-topIsUncensored ? pass++ : (fail++, failures.push(`200B 最便宜管道异常: ${top200.laneId}`));
+// --- 百炼 Token Plan 供应量校验（保守非折后口径）---
+// 100B 保守需求: miss 27272.7×200 + hit 63636.4×40 + out 9090.9×800 = 5.45M+2.55M+7.27M ≈ 15.27M cr
+// 即便团队尊享坐席 250k cr 也差 60 倍 → 个人版全档（含用量包拉满）全部出局
+for (const tier of ["lite", "essential", "standard", "pro"]) {
+  const lanes = computeLanes(data, preset100B, { ...baseToggles, bailianTokenPlan: tier });
+  const lane = lanes.find((l) => l.laneId === "bailian-tokenplan");
+  assertBool(`100B 百炼 TokenPlan ${tier} 出局`, lane.infeasible === true, `供应 ${lane.supplyM}M`);
+}
+// 1B 小用量回归: 保守需求 miss 272.7×200+hit 636.4×40+out 90.9×800 = 54.5k+25.5k+72.7k = 152.7k cr
+// Pro 上限 300k cr → 可行；且应出现在可行排名区
+const lanes1Bbp = computeLanes(data, preset1B, { ...baseToggles, bailianTokenPlan: "pro" });
+const bpLane1B = lanes1Bbp.find((l) => l.laneId === "bailian-tokenplan");
+assertBool("1B 百炼 TokenPlan Pro 回归可行", bpLane1B.infeasible !== true, `供应 ${bpLane1B.supplyM}M，保守需求 ~153k cr`);
+// 实际成本：实际消耗（折后）约多少？day in454.55 hit318.2 miss136.4 out45.45
+// day: 318.2×0.04+136.4×2+45.45×8 = 12.73+272.8+363.6=649.1; night+weekend 略 → 总量级 ¥800+ → 8万cr < 20万额度 → 只付 ¥312
+assertBool("1B 百炼 TokenPlan Pro 成本 = ¥312/$42.74", Math.abs(bpLane1B.monthlyUSD - 42.74) < 0.05, `实际 $${bpLane1B.monthlyUSD}`);
+
+// --- 200B：可行区第一名必须是纯 PAYG 渠道（套餐类全部出局或不占优）---
+const lanes200all = computeLanes(data, preset200B, { ...baseToggles, experientialTier: "ultra", bailianTokenPlan: "pro" });
+const feasible200 = lanes200all.filter((l) => !l.reference && !l.blocked && !l.infeasible);
+const top200 = feasible200[0];
+assertBool("200B 可行区第一名为纯 PAYG（uncensored-fast）", top200.laneId === "uncensored-fast", `${top200.laneId} $${top200.monthlyUSD}`);
+// 不可行区包含 Experiential Ultra 与百炼 Pro
+const infeasible200 = lanes200all.filter((l) => l.infeasible);
+assertBool("200B 不可行区含 Experiential", infeasible200.some((l) => l.laneId === "experiential-pro"));
+assertBool("200B 不可行区含百炼 TokenPlan", infeasible200.some((l) => l.laneId === "bailian-tokenplan"));
+
+// --- 100B：OpenGateway Eco 必须在可行区（纯 PAYG 无供应上限）---
+const lanes100all = computeLanes(data, preset100B, { ...baseToggles, experientialTier: "ultra", bailianTokenPlan: "pro" });
+const ecoLane = lanes100all.find((l) => l.laneId === "ogw-eco");
+assertBool("100B OpenGateway Eco 在可行区", ecoLane.infeasible !== true && lanes100all.filter((l) => !l.infeasible).some((l) => l.laneId === "ogw-eco"));
+// 不可行区每行带"最大供应 X < 需求 Y"信息
+const infeasible100 = lanes100all.filter((l) => l.infeasible);
+assertBool("100B 不可行区条目均带供应说明", infeasible100.every((l) => typeof l.supplyM === "number" && typeof l.infeasibleReason === "string" && l.infeasibleReason.includes("最大供应")), `${infeasible100.length} 条`);
+
+// --- 场景 A/B 回归：Experiential Pro 小用量仍在可行区 ---
+{
+  const lanesAsm = computeLanes(data, inputA, { ...togglesA });
+  assertBool("场景A Experiential Pro 可行（120M < 300M）", lanesAsm.find((l) => l.laneId === "experiential-pro").infeasible !== true);
+  // 场景B 2400M tokens > Pro 300M → Pro 出局（但在 100B 断言已覆盖概念，这里回归场景B）
+  const lanesBsm = computeLanes(data, inputB, { ...togglesA });
+  assertBool("场景B Experiential Pro 出局（2400M > 300M）", lanesBsm.find((l) => l.laneId === "experiential-pro").infeasible === true);
+}
 
 // --- 结论排序合理性 ---
 const cheapest = lanesB.filter((l) => !l.reference && !l.blocked)[0];

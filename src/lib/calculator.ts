@@ -56,6 +56,9 @@ export interface LaneResult {
   reference?: boolean; // 参照行，不参与"最便宜"评选
   blocked?: boolean; // 例如 crowllm 免费用户用不了付费渠道
   notApplicable?: boolean; // 该 toggle 组合下不出现
+  infeasible?: boolean; // 供应量上限 < 用户用量 → 出局到"不可行区"，不参与排名
+  supplyM?: number; // 月供应上限（百万 tokens/月，近似换算口径）
+  infeasibleReason?: string; // 出局原因（供应上限/物理限速等）
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -157,36 +160,59 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
     const tier = plan.tiers.find((x) => x.id === t.bailianTokenPlan)!;
     const fee = tier.monthlyFee as number;
     const credits = tier.creditsPerMonth as number;
-    // 用量面值：输入按 ¥2/¥1（峰/闲），输出 ¥8/¥4，缓存 ¥0.04/¥0.02；夜间 22-08 点 5 折
     const buckets = splitBuckets(input);
     const row = rowById(data, "bailian-payg");
     const p = row.pricing as Extract<typeof row.pricing, { kind: "time-window" }>;
-    const face = (b: { hitM: number; missM: number; outputM: number }, rates: RateSet, half: boolean) => {
+    // —— 成本口径（实际，夜间 22-08 五折）：hit tokens 只按缓存价计，不再叠全价输入 ——
+    const faceCost = (b: { hitM: number; missM: number; outputM: number }, rates: RateSet, half: boolean) => {
       const base = b.hitM * (rates.cachedInput ?? rates.input) + b.missM * rates.input + b.outputM * rates.output;
       return half ? base / 2 : base;
     };
-    // 夜间 tokens 按 22-08 五折窗口计（近似：全部夜间用量落在折扣窗内）
     const usageFaceCny =
-      face(buckets.day, p.buckets!.workdayDay, false) +
-      face(buckets.night, p.buckets!.workdayNight, true) +
-      face(buckets.weekend, p.buckets!.workdayDay, false); // 周末非夜间时段无五折近似按目录
-    const usageCredits = usageFaceCny / 0.01; // 1cr = ¥0.01 面值（官方文档实锤）
-    const monthlyCap = credits;
-    const withinCap = usageCredits <= monthlyCap;
-    const totalCny = withinCap ? fee : fee; // 超量 = 阻断，不转按量
+      faceCost(buckets.day, p.buckets!.workdayDay, false) +
+      faceCost(buckets.night, p.buckets!.workdayNight, true) +
+      faceCost(buckets.weekend, p.buckets!.workdayDay, false); // 周末按目录近似
+    const usageCreditsActual = usageFaceCny / 0.01; // 1cr = ¥0.01 面值（官方文档实锤）
+    // —— 供应量校验口径（保守）：按非折后峰值 Credits 单价计，夜间五折不提高供应上限 ——
+    // Credits 单价：输入 200cr/M、输出 800cr/M、缓存 40cr/M
+    const needCreditsConservative =
+      input.monthlyInputM * (1 - input.cacheHitRate) * 200 +
+      input.monthlyInputM * input.cacheHitRate * 40 +
+      input.monthlyOutputM * 800;
+    // 最多可加 5 个用量包（20,000cr/个）——供应量上限按"拉满用量包"计
+    const maxTopupCredits = 5 * 20000;
+    const maxCapacity = credits + maxTopupCredits;
+    const effectiveCrPerM = input.monthlyInputM + input.monthlyOutputM > 0
+      ? needCreditsConservative / (input.monthlyInputM + input.monthlyOutputM)
+      : 1;
+    const supplyM = r2(maxCapacity / effectiveCrPerM);
+    const totalTokensM = input.monthlyInputM + input.monthlyOutputM;
+    const infeasible = needCreditsConservative > maxCapacity;
+    // 可行时的真实成本：月费 + 必要用量包（按实际折后消耗）
+    const packsNeeded = usageCreditsActual <= credits ? 0 : Math.min(5, Math.ceil((usageCreditsActual - credits) / 20000));
+    const enoughWithPacks = usageCreditsActual <= credits + packsNeeded * 20000;
+    const topupCost = enoughWithPacks ? packsNeeded * 100 : 0;
+    const totalCny = fee + topupCost;
     const usd = totalCny / cny;
     lanes.push(lane({
       laneId: "bailian-tokenplan", laneLabel: `百炼 Token Plan ${tier.name}`, providerId: "bailian",
       monthlyUSD: usd, nativeCurrency: "CNY", nativeCost: r2(totalCny),
-      breakdown: { subscriptionFee: fee / cny, includedUsage: Math.min(usageCredits, monthlyCap) * 0.01 / cny, paygCost: 0, excessCost: 0 },
+      breakdown: { subscriptionFee: fee / cny, includedUsage: Math.min(usageCreditsActual, credits) * 0.01 / cny, paygCost: 0, excessCost: topupCost / cny },
       notes: [
-        `月额度 ${monthlyCap.toLocaleString()} cr（1cr=¥0.01 官方文档实锤；Credits 单价：输入 200cr/M、输出 800cr/M、缓存峰 40cr/M 闲 20cr/M），本月用量面值约 ${Math.round(usageCredits).toLocaleString()} cr`,
+        `月额度 ${credits.toLocaleString()} cr（1cr=¥0.01 官方文档实锤；Credits 单价：输入 200cr/M、输出 800cr/M、缓存峰 40cr/M 闲 20cr/M）；本月用量实际消耗约 ${Math.round(usageCreditsActual).toLocaleString()} cr${packsNeeded > 0 ? `，已超出套餐额度，需加 ${packsNeeded} 个用量包（¥100/个，已计入成本）` : "，套餐额度内消化"}`,
         "每晚 22-08 点 DeepSeek 全系 Credits 5 折",
         "额度用尽即阻断不转按量；仅限编程/智能体交互使用，禁止自动化批量调用；数据用于训练",
         "个人版新用户半价已于 2026-11-30 过期",
       ],
-      assumptions: ["夜间用量近似全部落在 22-08 折扣窗内", "周末用量未享受五折（按目录）"],
-      warnings: withinCap ? [] : [`用量面值（${Math.round(usageCredits).toLocaleString()}cr）超出月额度（${monthlyCap.toLocaleString()}cr）——会被阻断，此成本不可达`],
+      assumptions: ["夜间用量近似全部落在 22-08 折扣窗内", "周末用量未享受五折（按目录）", "用量包按需加购（最多 5 个），已按实际消耗计入成本"],
+      warnings: infeasible
+        ? []
+        : (!enoughWithPacks ? [`实际消耗 ${Math.round(usageCreditsActual).toLocaleString()}cr 超出套餐+5 个用量包上限，会被阻断`] : []),
+      infeasible,
+      supplyM,
+      infeasibleReason: infeasible
+        ? `最大供应 ${supplyM.toLocaleString()}M tokens/月（${tier.name} 额度 ${credits.toLocaleString()}cr + 拉满 5 个用量包共 ${maxCapacity.toLocaleString()}cr，按保守非折后口径需 ${Math.round(needCreditsConservative).toLocaleString()}cr）< 你的需求 ${r2(totalTokensM).toLocaleString()}M tokens/月——额度用尽即阻断不转按量，供应量硬上限`
+        : undefined,
     }));
   }
 
@@ -322,7 +348,7 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
       const excess = r4(inExcessCost + outExcessCost);
       const total = r4(fee + excess);
       const weeklyNote =
-        inputUnits / 4.345 > (tier.weeklyCapInputM as number) || input.monthlyOutputM / 4.345 > (tier.weeklyCapOutputM as number)
+        inputUnits / 4.33 > (tier.weeklyCapInputM as number) || input.monthlyOutputM / 4.33 > (tier.weeklyCapOutputM as number)
           ? `注意：月均摊到每周超过周上限（${tier.weeklyCapInputM}M in / ${tier.weeklyCapOutputM}M out），集中使用会被周重置卡住`
           : null;
       return {
@@ -331,6 +357,7 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
           `额度内消化：输入 ${r2(inCov)}M/${inCapM}M、输出 ${r2(outCov)}M/${outCapM}M`,
           "套餐内缓存命中按全价输入扣额度（不享受缓存折扣）",
           "V4.1-Flash-1017 扣费倍率 ×1",
+          `套餐月供应量 ≈ 周上限 ×4.33 = 输入 ${r2((tier.weeklyCapInputM as number) * 4.33)}M / 输出 ${r2((tier.weeklyCapOutputM as number) * 4.33)}M；超出部分转 PAYG（设计内路径，已计入成本）`,
           ...(weeklyNote ? [weeklyNote] : []),
         ],
       };
@@ -450,6 +477,8 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
       const creditsCovered = Math.min(overFree, monthlyCreditsUsd);
       const cashExcess = r4(Math.max(0, overFree - monthlyCreditsUsd));
       const total = r4(fee + cashExcess);
+      const totalTokensM = input.monthlyInputM + input.monthlyOutputM;
+      const monthlySupplyM = r2((tier.dailyTokenCap as number) * 30 / 1e6); // 每日 tokens 上限 × 30 天
       lanes.push(lane({
         laneId: "experiential-pro", laneLabel: `Experiential ${tier.name} $${fee}（限额免费+超额目录价）`, providerId: "experiential",
         monthlyUSD: total, nativeCurrency: "USD", nativeCost: total,
@@ -469,6 +498,11 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
           "超额现金按目录原价计——实际可选暂停而非继续付费",
         ],
         warnings: ["低价 reka 路 76.9 tok/s 明显慢于主路"],
+        infeasible: monthlySupplyM < totalTokensM,
+        supplyM: monthlySupplyM,
+        infeasibleReason: monthlySupplyM < totalTokensM
+          ? `最大供应 ${monthlySupplyM.toLocaleString()}M tokens/月（${tier.name} 每日上限 ${((tier.dailyTokenCap as number) / 1e6).toLocaleString()}M tokens × 30 天）< 你的需求 ${r2(totalTokensM).toLocaleString()}M tokens/月——超上限的请求物理上发不出去（429），不是钱的问题`
+          : undefined,
       }));
     } else {
       lanes.push(lane({
@@ -477,6 +511,11 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
         breakdown: { subscriptionFee: 0, includedUsage: 0, paygCost: gross, excessCost: 0 },
         notes: ["未订阅按目录价 $0.30/$1.20 全价", "免费账号 1M tokens/天 共享核心模型（需 $1 信用卡验证）"],
         warnings: ["低价 reka 路 76.9 tok/s 明显慢于主路"],
+        infeasible: 30 < input.monthlyInputM + input.monthlyOutputM,
+        supplyM: 30,
+        infeasibleReason: 30 < input.monthlyInputM + input.monthlyOutputM
+          ? `最大供应 30M tokens/月（免费账号 1M tokens/天 × 30 天共享池）< 你的需求 ${r2(input.monthlyInputM + input.monthlyOutputM).toLocaleString()}M tokens/月——未订阅按目录价也有速率上限`
+          : undefined,
       }));
     }
   }

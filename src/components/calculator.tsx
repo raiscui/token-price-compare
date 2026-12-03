@@ -126,8 +126,10 @@ export function Calculator() {
   const valid = input.peakShare + input.nightShare <= 1;
   const weekendShare = Math.max(0, 1 - input.peakShare - input.nightShare);
 
-  const cheapest = valid ? lanes.filter((l) => !l.reference && !l.blocked)[0] : null;
-  const maxCost = valid ? Math.max(...lanes.filter((l) => !l.blocked).map((l) => l.monthlyUSD), 1) : 1;
+  const feasibleLanes = lanes.filter((l) => !l.infeasible);
+  const infeasibleLanes = lanes.filter((l) => l.infeasible);
+  const cheapest = valid ? feasibleLanes.filter((l) => !l.reference && !l.blocked)[0] : null;
+  const maxCost = valid ? Math.max(...feasibleLanes.map((l) => l.monthlyUSD), 1) : 1;
   const set = (patch: Partial<CalcInput>) => { setActivePreset(null); setInput((s) => ({ ...s, ...patch })); };
   const setT = (patch: Partial<Toggles>) => setToggles((s) => ({ ...s, ...patch }));
   const [activePreset, setActivePreset] = useState<number | null>(null);
@@ -236,7 +238,7 @@ export function Calculator() {
         )}
 
         <ol className="space-y-2" aria-label="各渠道月成本排序">
-          {lanes.map((lane) => {
+          {feasibleLanes.map((lane) => {
             const widthPct = Math.max(2, (lane.monthlyUSD / maxCost) * 100);
             return (
               <li key={lane.laneId} className={`rounded-lg border bg-white dark:bg-stone-900 ${lane.blocked ? "border-stone-200 opacity-60 dark:border-stone-800" : "border-stone-200 dark:border-stone-800"}`}>
@@ -294,6 +296,34 @@ export function Calculator() {
             );
           })}
         </ol>
+
+        {infeasibleLanes.length > 0 && (
+          <section aria-labelledby="infeasible-h" className="space-y-2 rounded-lg border border-red-200 bg-red-50/50 p-4 dark:border-red-900/60 dark:bg-red-950/20">
+            <h2 id="infeasible-h" className="text-sm font-semibold text-red-800 dark:text-red-300">
+              供应量不足 · 不参与排名（{infeasibleLanes.length}）
+            </h2>
+            <p className="text-xs text-red-700/80 dark:text-red-300/80">
+              以下渠道的月供应上限低于你设定的用量——不是价格问题，是供应量物理上不够（额度阻断或速率封顶），因此移出排名列表：
+            </p>
+            <ul className="space-y-2">
+              {infeasibleLanes.map((lane) => (
+                <li key={lane.laneId} className="rounded-md border border-red-200/70 bg-white/70 px-3 py-2 dark:border-red-900/50 dark:bg-stone-900/60">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <span className="text-sm font-medium text-stone-700 dark:text-stone-200">{lane.laneLabel}</span>
+                    {lane.supplyM != null && (
+                      <span className="num text-xs text-red-600 dark:text-red-400">
+                        最大供应 {lane.supplyM.toLocaleString()}M tokens/月 &lt; 你的需求 {(input.monthlyInputM + input.monthlyOutputM).toLocaleString()}M tokens/月
+                      </span>
+                    )}
+                  </div>
+                  {lane.infeasibleReason && (
+                    <p className="mt-1 text-xs leading-4 text-stone-500 dark:text-stone-400">{lane.infeasibleReason}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <p className="text-xs text-stone-400 dark:text-stone-500">
           单位：美元/月。人民币渠道按 {data.cnyPerUsd} 折算对比（推断/约定汇率）。三套峰谷定义不可混用：官方为北京时间工作日 9-12+14-18 点（deeprelay 同此时段的 UTC 表达 01-04+06-10）；百炼/硅基为北京时间凌晨 2-8 每天；OpenGateway 为 KST 分时段。OpenCode/UncensoredLabs/CrowLLM/Experiential 不分峰谷。计算器已分别建模，你的「峰值/夜间占比」是近似映射。

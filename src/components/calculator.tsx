@@ -188,8 +188,8 @@ export function Calculator() {
           <PlanSelect label="百炼 Token Plan" value={toggles.bailianTokenPlan} onChange={(v) => setT({ bailianTokenPlan: v as Toggles["bailianTokenPlan"] })}
             items={[
               { value: "none", label: "不订阅" },
-              { value: "lite", label: "Lite ¥39（新客 ¥19.5）" },
-              { value: "essential", label: "Essential ¥79（新客 ¥39.5）" },
+              { value: "lite", label: "Lite ¥39/月" },
+              { value: "essential", label: "Essential ¥79/月" },
               { value: "standard", label: "Standard ¥139" },
               { value: "pro", label: "Pro ¥312" },
             ]} />

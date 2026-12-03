@@ -299,7 +299,7 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
         "峰值 = 北京时间工作日 9:00-12:00 + 14:00-18:00；周末+法定节假日全天闲时",
         `汇率 ${cny}（推断/约定）`,
       ],
-      assumptions: ["峰值用量占比按你填的数值直接映射到峰值窗口（简化）"],
+      assumptions: ["用量按一周 168 小时积分加权到峰值/闲时窗口（均匀假设已含周末）"],
       segments: { fixedFeeUsd: 0, seg0CapacityM: null, overflowNativeRate: null, paygRate: totalTokensM > 0 ? usd / totalTokensM : 0, hasOverflow: true },
     }));
   }

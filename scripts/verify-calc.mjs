@@ -200,12 +200,16 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
   // 手工复核：hit 190000×0.0242+miss 6800×1.208+out 378×4.833 = 4598+8214+1827 = ¥14,639
   check("197B 官方手算复核 ¥14,639", toCny(offR), 14639, 0.005);
 
-  // deeprelay PAYG/flat 成本畸高——缓存按全价输入计（96.5% 输入全价，比官方贵 4.4 倍+）
+  // deeprelay「一价两面」（spec 9.8b 官网实锤，2026-12-03 修正）：
+  //   PAYG lane：缓存命中按缓存价计费（$0.0012闲/$0.0024峰）
+  //   flat lane：额度内缓存按全价输入计扣 token 数；超额转 PAYG 后缓存走缓存价
   const drPayg = lanesR.find((l) => l.laneId === "deeprelay-payg");
   const drPlus = lanesR.find((l) => l.laneId === "deeprelay-plus");
-  assertBool("197B deeprelay-flat 比 PAYG 畸高（缓存按全价输入扣）", drPlus.monthlyUSD > drPayg.monthlyUSD * 5);
-  // deeprelay 缓存口径事实：PAYG 有缓存价并不畸高；但 flat 套餐内缓存按全价输入扣，成本是 PAYG 的 ~16 倍、官方的 ~7 倍
-  assertBool("197B deeprelay-flat 独奏为官方 5 倍以上（缓存全价口径畸高）", drPlus.monthlyUSD > offR.monthlyUSD * 5);
+  // 197B 画像 PAYG 独奏 ≈ $878 ±5%（hit 190000×0.00145+miss 6800×0.0725+out 378×0.29 = 275.5+493+109.6 = $878.1）
+  check("197B deeprelay PAYG 独奏 ≈$878（±5%，缓存按缓存价）", drPayg.monthlyUSD, 878, 0.05);
+  // 修正前错误实现 flat 独奏高达 $14k+；修正后 flat 超额走 PAYG 缓存价，应与 PAYG 同量级（甚至更便宜因固定费摊薄）
+  assertBool("197B deeprelay-flat 与 PAYG 同量级（超额缓存价修正生效）", drPlus.monthlyUSD < drPayg.monthlyUSD * 1.5);
+  assertBool("197B deeprelay-flat 远低于官方（不再是错误的 7 倍畸高）", drPlus.monthlyUSD < offR.monthlyUSD);
 
   // CrowLLM 折扣渠道独奏极便宜（批发价 × 缓存主导混合）——断言其独奏远低于官方（不锁死绝对值，因 API 价格浮动）
   const cwPayg = lanesR.find((l) => l.laneId === "crowllm-payg");

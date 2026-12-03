@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T05:44:50.816Z",
+  "generatedAt": "2026-12-03T06:15:24.793Z",
   "cnyPerUsd": 7.3,
   "cnySourceNote": "DATA-SPEC.md 约定汇率，仅用于人民币渠道换算对比",
   "providers": [
@@ -293,7 +293,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://apis.opengateway.ai/v1/models",
-      "fetchedAt": "2026-12-03T05:44:49.320Z"
+      "fetchedAt": "2026-12-03T06:15:24.777Z"
     },
     {
       "rowId": "opengateway-ultrafast",
@@ -305,19 +305,19 @@
         "kind": "time-window",
         "note": "分时段（KST 韩国时间）：00:00-10:00 每天+周末全天 −70%（$0.09/$0.36）；工作日 10-13、15-19 点 −30%（$0.21/$0.84）；工作日 13-15、19-24 点 −50%（$0.15/$0.60）。API 实时返回当前生效价与下一时段价（pricing.next）",
         "current": {
-          "input": 0.15,
-          "cachedInput": 0.003,
-          "output": 0.6,
-          "discountPercent": 50,
-          "until": "2026-12-03T06:00:00Z"
-        },
-        "next": {
           "input": 0.21,
           "cachedInput": 0.0042,
           "output": 0.84,
           "discountPercent": 30,
-          "at": "2026-12-03T06:00:00Z",
           "until": "2026-12-03T10:00:00Z"
+        },
+        "next": {
+          "input": 0.15,
+          "cachedInput": 0.003,
+          "output": 0.6,
+          "discountPercent": 50,
+          "at": "2026-12-03T10:00:00Z",
+          "until": "2026-12-03T15:00:00Z"
         },
         "schedule": {
           "off70": {
@@ -349,7 +349,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://apis.opengateway.ai/v1/models",
-      "fetchedAt": "2026-12-03T05:44:49.320Z"
+      "fetchedAt": "2026-12-03T06:15:24.777Z"
     },
     {
       "rowId": "opencode-payg",
@@ -376,7 +376,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://console.opencode.ai/models",
-      "fetchedAt": "2026-12-03T05:44:48.256Z"
+      "fetchedAt": "2026-12-03T06:15:21.809Z"
     },
     {
       "rowId": "deeprelay",
@@ -421,7 +421,7 @@
       "warnings": [],
       "source": "html",
       "sourceUrl": "https://deeprelay.ai/models/deeprelay/deepseek-v4.1-flash",
-      "fetchedAt": "2026-12-03T05:44:46.929Z"
+      "fetchedAt": "2026-12-03T06:15:21.001Z"
     },
     {
       "rowId": "deeprelay-fast",
@@ -502,7 +502,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://uncensoredlabs.dev/models/deepseek-v4.1-flash-fast",
-      "fetchedAt": "2026-12-03T05:44:47.014Z"
+      "fetchedAt": "2026-12-03T06:15:22.201Z"
     },
     {
       "rowId": "uncensored-standard",
@@ -542,11 +542,11 @@
         "pro"
       ],
       "perf": {
-        "tps": 102.17,
-        "ttftSec": 13.629,
-        "successRate": 91.53,
-        "latencySec": 22.36,
-        "requestCount24h": 196000,
+        "tps": 99.57,
+        "ttftSec": 14.417,
+        "successRate": 90.28,
+        "latencySec": 23.436,
+        "requestCount24h": 199134,
         "source": "crowllm /api/perf-metrics/summary（24h）",
         "measuredAt": "2026-12-03"
       },
@@ -556,7 +556,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://crowllm.com/api/pricing",
-      "fetchedAt": "2026-12-03T05:44:49.296Z"
+      "fetchedAt": "2026-12-03T06:15:21.432Z"
     },
     {
       "fetchedAt": "2026-12-03T01:00:00Z",
@@ -602,11 +602,11 @@
         "pro"
       ],
       "perf": {
-        "tps": 97.95,
-        "ttftSec": 6.749,
-        "successRate": 96.66,
-        "latencySec": 13.467,
-        "requestCount24h": 26913,
+        "tps": 97.7,
+        "ttftSec": 6.759,
+        "successRate": 96.67,
+        "latencySec": 13.618,
+        "requestCount24h": 26999,
         "source": "crowllm /api/perf-metrics/summary（24h）",
         "measuredAt": "2026-12-03"
       },
@@ -614,7 +614,7 @@
       "warnings": [],
       "source": "api",
       "sourceUrl": "https://crowllm.com/api/pricing",
-      "fetchedAt": "2026-12-03T05:44:49.296Z"
+      "fetchedAt": "2026-12-03T06:15:21.432Z"
     },
     {
       "rowId": "experiential",
@@ -636,7 +636,7 @@
           "input": 0.38,
           "output": 1.5,
           "uptime": 99.8,
-          "tps": 236,
+          "tps": 248,
           "ttftMs": 882
         },
         {
@@ -676,7 +676,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://platform.experientiallabs.ai/models/deepseek-v4.1-flash-1017",
-      "fetchedAt": "2026-12-03T05:44:48.033Z"
+      "fetchedAt": "2026-12-03T06:15:22.247Z"
     }
   ],
   "plans": [

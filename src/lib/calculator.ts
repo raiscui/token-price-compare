@@ -88,7 +88,8 @@ export function effectiveRates(weights: number[], def: ChannelWindowDef, hourShi
     cached += b.cached;
     output += b.output;
   }
-  return { input: r4(input), cachedInput: r4(cached), output: r4(output) };
+  // 不提前舍入：缓存在低价渠道的提前舍入会显著放大成本误差（如 deeprelay $0.00145→$0.0015 在 197B 画像下放大 $9.6）
+  return { input, cachedInput: cached, output };
 }
 
 // 各 bucket 权重分布（用于"每渠道实际被套用的峰:闲权重"审计展示）
@@ -539,13 +540,16 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
       const inputUnits = input.monthlyInputM;
       const inExcessM = Math.max(0, inputUnits - inCapM);
       const outExcessM = Math.max(0, input.monthlyOutputM - outCapM);
-      // 套餐内缓存命中按全价输入扣（hit+miss 同价）：用时间加权有效价
-      const inCostFull = inputUnits * rD.input;
-      const outCostFull = input.monthlyOutputM * rD.output;
-      const inExcessCost = inCostFull * (inExcessM / Math.max(1, inputUnits));
-      const outExcessCost = outCostFull * (outExcessM / Math.max(1, input.monthlyOutputM));
+      // 「一价两面」官网实锤（spec 9.8b）：
+      //   ① 额度扣减：缓存命中按全价输入计 token 数（inCapM/outCapM 是 token 上限，与价格无关）——容量端已正确
+      //   ② 超额转 PAYG：按 PAYG 价目计——缓存命中走缓存价（hit×cachedInput + miss×input），不是全价输入
+      const paygInputCostPerMtok = input.cacheHitRate * rD.cachedInput + (1 - input.cacheHitRate) * rD.input;
+      const inExcessCost = inExcessM * paygInputCostPerMtok;
+      const outExcessCost = outExcessM * rD.output;
       const excess = r4(inExcessCost + outExcessCost);
       const total = r4(fee + excess);
+      // 超额段混合边际成本（$/M token）：按 PAYG 口径加权
+      const paygMixCost = inputUnits * paygInputCostPerMtok + input.monthlyOutputM * rD.output;
       // 容量近似：额度按输入+输出tokens上限加权（输出额度更紧）
       const capApproxM = r2(Math.min(inCapM / Math.max(0.01, inputUnits / Math.max(1, totalTokensM)), outCapM / Math.max(0.01, input.monthlyOutputM / Math.max(1, totalTokensM))));
       lanes.push(lane({
@@ -555,14 +559,14 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
         breakdown: { subscriptionFee: fee, includedUsage: 0, paygCost: 0, excessCost: excess },
         notes: [
           `月额度：输入 ${inCapM}M / 输出 ${outCapM}M（周上限 ×4.33 ≈ 输入 ${r2((tier.weeklyCapInputM as number) * 4.33)}M）`,
-          "套餐内缓存按全价输入扣额度；超量转 PAYG（设计内）",
+          "「一价两面」：额度内缓存按全价输入计扣额 token 数；超量转 PAYG 后缓存命中按缓存价计费（官网实锤）",
           "226 tok/s · 三源权重核验",
         ],
         assumptions: ["周上限未建模，按月额度直接抵扣"],
         segments: {
           fixedFeeUsd: fee, seg0CapacityM: capApproxM,
-          overflowNativeRate: totalTokensM > 0 ? (inCostFull + outCostFull) / totalTokensM : 0,
-          paygRate: totalTokensM > 0 ? (inCostFull + outCostFull) / totalTokensM : 0, hasOverflow: true,
+          overflowNativeRate: totalTokensM > 0 ? paygMixCost / totalTokensM : 0,
+          paygRate: totalTokensM > 0 ? paygMixCost / totalTokensM : 0, hasOverflow: true,
         },
       }));
     }

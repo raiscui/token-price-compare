@@ -1,0 +1,872 @@
+{
+  "generatedAt": "2026-12-03T01:43:25.463Z",
+  "cnyPerUsd": 7.3,
+  "cnySourceNote": "DATA-SPEC.md 约定汇率，仅用于人民币渠道换算对比",
+  "providers": [
+    {
+      "id": "deepseek-official",
+      "name": "DeepSeek 官方",
+      "region": "中国",
+      "payment": "美元充值余额",
+      "refreshMethod": "manual",
+      "refreshNote": "仅文档页，Agent 人工核实",
+      "sourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
+      "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "bailian",
+      "name": "阿里云百炼",
+      "region": "中国",
+      "payment": "人民币",
+      "refreshMethod": "manual",
+      "refreshNote": "Token Plan 需登录控制台，Agent 人工核实",
+      "sourceUrl": "https://bailian.console.aliyun.com/",
+      "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "siliconflow",
+      "name": "硅基流动",
+      "region": "中国",
+      "payment": "人民币",
+      "refreshMethod": "manual",
+      "refreshNote": "参照行",
+      "sourceUrl": "https://siliconflow.cn/",
+      "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "opengateway",
+      "name": "OpenGateway",
+      "region": "韩国",
+      "payment": "prepaid PAYG",
+      "refreshMethod": "auto-api",
+      "refreshNote": "apis.opengateway.ai/v1/models 公开 API，GitHub Actions 每日自动",
+      "sourceUrl": "https://apis.opengateway.ai/v1/models",
+      "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "deeprelay",
+      "name": "deeprelay",
+      "region": "美国",
+      "payment": "订阅 flat plan + 超量 PAYG",
+      "refreshMethod": "auto-html",
+      "refreshNote": "仅 HTML（结构规整），Actions 解析；失败降级人工",
+      "sourceUrl": "https://deeprelay.ai/models/deeprelay/deepseek-v4.1-flash",
+      "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "uncensoredlabs",
+      "name": "UncensoredLabs",
+      "region": "瑞士",
+      "payment": "加密货币预付 credit（永不过期）",
+      "refreshMethod": "auto-html",
+      "refreshNote": "仅 HTML（schema.org JSON-LD），Actions 解析；失败降级人工",
+      "sourceUrl": "https://uncensoredlabs.dev/models/deepseek-v4.1-flash-fast",
+      "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "crowllm",
+      "name": "CrowLLM",
+      "region": "—",
+      "payment": "订阅批发 credit + PAYG",
+      "refreshMethod": "auto-api",
+      "refreshNote": "/api/pricing /api/perf-metrics/summary 等全公开 JSON，Actions 每日自动",
+      "sourceUrl": "https://crowllm.com/api/pricing",
+      "verifiedAt": "2026-12-03"
+    },
+    {
+      "id": "experiential",
+      "name": "Experiential Labs",
+      "region": "美国（YC）",
+      "payment": "订阅 + 每日免费额度",
+      "refreshMethod": "auto-html",
+      "refreshNote": "llms.txt + 模型页 HTML，Actions 解析；失败降级人工",
+      "sourceUrl": "https://experientiallabs.ai/pricing",
+      "verifiedAt": "2026-12-03"
+    }
+  ],
+  "rows": [
+    {
+      "rowId": "deepseek-official",
+      "providerId": "deepseek-official",
+      "modelName": "deepseek-flash (DeepSeek-V4.1-Flash-1017)",
+      "variant": "标准",
+      "currency": "USD",
+      "pricing": {
+        "kind": "time-window",
+        "note": "峰值 = UTC 01:00-04:00 + 06:00-10:00 仅工作日；周末与中国法定节假日全天闲时",
+        "buckets": {
+          "workdayDay": {
+            "input": 0.3,
+            "cachedInput": 0.006,
+            "output": 1.2
+          },
+          "workdayNight": {
+            "input": 0.15,
+            "cachedInput": 0.003,
+            "output": 0.6
+          },
+          "weekend": {
+            "input": 0.15,
+            "cachedInput": 0.003,
+            "output": 0.6
+          }
+        }
+      },
+      "contextWindow": 1048576,
+      "maxOutput": 393216,
+      "perf": null,
+      "notes": [
+        "并发上限 2500",
+        "纯按量 + 充值余额，无套餐",
+        "旧名 deepseek-v4-flash 已退役转路由"
+      ],
+      "warnings": [],
+      "source": "manual",
+      "sourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
+      "fetchedAt": "2026-12-03T01:00:00Z"
+    },
+    {
+      "rowId": "bailian-payg",
+      "providerId": "bailian",
+      "modelName": "deepseek-v4.1-flash（快手万擎等三方供应）",
+      "variant": "按量",
+      "currency": "CNY",
+      "pricing": {
+        "kind": "time-window",
+        "note": "北京时间每天 0:00-2:00 + 8:00-24:00 峰值，仅凌晨 2:00-8:00 闲时；与官方峰值定义完全不同",
+        "buckets": {
+          "workdayDay": {
+            "input": 2,
+            "cachedInput": 0.04,
+            "output": 8
+          },
+          "workdayNight": {
+            "input": 1,
+            "cachedInput": 0.02,
+            "output": 4
+          },
+          "weekend": {
+            "input": 2,
+            "cachedInput": 0.04,
+            "output": 8
+          }
+        }
+      },
+      "perf": null,
+      "notes": [
+        "快照时间 2026-10-18 百炼模型市场实时数据",
+        "另有 Token Plan 套餐（见套餐页）"
+      ],
+      "warnings": [],
+      "source": "manual",
+      "sourceUrl": "https://bailian.console.aliyun.com/",
+      "fetchedAt": "2026-12-03T01:00:00Z"
+    },
+    {
+      "rowId": "siliconflow-payg",
+      "providerId": "siliconflow",
+      "modelName": "deepseek-v4.1-flash",
+      "variant": "按量（参照行）",
+      "currency": "CNY",
+      "pricing": {
+        "kind": "time-window",
+        "note": "与阿里云百炼完全同价、峰谷时段相同（北京时间凌晨 2-8 点闲时）",
+        "buckets": {
+          "workdayDay": {
+            "input": 2,
+            "cachedInput": 0.04,
+            "output": 8
+          },
+          "workdayNight": {
+            "input": 1,
+            "cachedInput": 0.02,
+            "output": 4
+          },
+          "weekend": {
+            "input": 2,
+            "cachedInput": 0.04,
+            "output": 8
+          }
+        }
+      },
+      "perf": null,
+      "notes": [
+        "参照行：价格与百炼一致"
+      ],
+      "warnings": [],
+      "source": "manual",
+      "sourceUrl": "https://siliconflow.cn/",
+      "fetchedAt": "2026-12-03T01:00:00Z"
+    },
+    {
+      "rowId": "opengateway-eco",
+      "providerId": "opengateway",
+      "modelName": "deepseek/deepseek-v4.1-flash-eco",
+      "variant": "Eco",
+      "currency": "USD",
+      "pricing": {
+        "kind": "constant",
+        "input": 0.03,
+        "cachedInput": 0.0006,
+        "output": 0.12
+      },
+      "pricingNote": "−90% 常时促销（\"可能随时结束\"）；总输入 >256K tokens 价格翻倍（输入 $0.060 / 输出 $0.240 / 缓存 $0.0012）；团队折扣不可叠加",
+      "ecoDoubled": {
+        "input": 0.06,
+        "cachedInput": 0.0012,
+        "output": 0.24
+      },
+      "contextWindow": 1000000,
+      "maxOutput": 65536,
+      "perf": null,
+      "perfNote": "吞吐/TTFT 未公开（五家网关唯一）",
+      "notes": [],
+      "warnings": [
+        "max_output 仅 64K（官方 384K）",
+        "速度未公开"
+      ],
+      "source": "api",
+      "sourceUrl": "https://apis.opengateway.ai/v1/models",
+      "fetchedAt": "2026-12-03T01:43:25.432Z"
+    },
+    {
+      "rowId": "opengateway-ultrafast",
+      "providerId": "opengateway",
+      "modelName": "deepseek/deepseek-v4.1-flash-ultrafast",
+      "variant": "UltraFast",
+      "currency": "USD",
+      "pricing": {
+        "kind": "time-window",
+        "note": "分时段（KST 韩国时间）：00:00-10:00 每天+周末全天 −70%（$0.09/$0.36）；工作日 10-13、15-19 点 −30%（$0.21/$0.84）；工作日 13-15、19-24 点 −50%（$0.15/$0.60）。API 实时返回当前生效价与下一时段价（pricing.next）",
+        "current": {
+          "input": 0.21,
+          "cachedInput": 0.0042,
+          "output": 0.84,
+          "discountPercent": 30,
+          "until": "2026-12-03T04:00:00Z"
+        },
+        "next": {
+          "input": 0.15,
+          "cachedInput": 0.003,
+          "output": 0.6,
+          "discountPercent": 50,
+          "at": "2026-12-03T04:00:00Z",
+          "until": "2026-12-03T06:00:00Z"
+        },
+        "schedule": {
+          "off70": {
+            "input": 0.09,
+            "cachedInput": 0.0018,
+            "output": 0.36
+          },
+          "disc30": {
+            "input": 0.21,
+            "cachedInput": 0.0042,
+            "output": 0.84
+          },
+          "disc50": {
+            "input": 0.15,
+            "cachedInput": 0.003,
+            "output": 0.6
+          }
+        }
+      },
+      "pricingNote": "计算器近似：夜间/周末按 −70% 档，工作日白天按 −30%/−50% 时长加权",
+      "contextWindow": 1000000,
+      "maxOutput": 65536,
+      "perf": null,
+      "perfNote": "吞吐/TTFT 未公开；有 per-key 并发限制，超限 429 concurrency_limit_exceeded",
+      "notes": [],
+      "warnings": [
+        "max_output 仅 64K（官方 384K）",
+        "速度未公开"
+      ],
+      "source": "api",
+      "sourceUrl": "https://apis.opengateway.ai/v1/models",
+      "fetchedAt": "2026-12-03T01:43:25.432Z"
+    },
+    {
+      "rowId": "deeprelay",
+      "providerId": "deeprelay",
+      "modelName": "deeprelay/deepseek-v4.1-flash",
+      "variant": "PAYG 标准",
+      "currency": "USD",
+      "pricing": {
+        "kind": "time-window",
+        "note": "峰值 = UTC 01:00-04:00 + 06:00-10:00 工作日（与官方相同）",
+        "buckets": {
+          "workdayDay": {
+            "input": 0.12,
+            "cachedInput": 0.0024,
+            "output": 0.48
+          },
+          "workdayNight": {
+            "input": 0.06,
+            "cachedInput": 0.0012,
+            "output": 0.24
+          },
+          "weekend": {
+            "input": 0.06,
+            "cachedInput": 0.0012,
+            "output": 0.24
+          }
+        }
+      },
+      "perf": {
+        "tps": 226,
+        "ttftSec": 2,
+        "successRate": null,
+        "latencySec": null,
+        "source": "唯一做三源权重核验（matched 3 independent deployments）；deeprelay 模型页 7 天 p50",
+        "measuredAt": "2026-12-03"
+      },
+      "perfNote": "7 天 p50 实测",
+      "notes": [
+        "唯一三源权重核验（matched 3 independent deployments）",
+        "另可订 flat plan（见套餐页）"
+      ],
+      "warnings": [],
+      "source": "html",
+      "sourceUrl": "https://deeprelay.ai/models/deeprelay/deepseek-v4.1-flash",
+      "fetchedAt": "2026-12-03T01:43:23.470Z"
+    },
+    {
+      "rowId": "deeprelay-fast",
+      "providerId": "deeprelay",
+      "modelName": "deeprelay/deepseek-v4.1-flash-fast",
+      "variant": "Fast 变体",
+      "currency": "USD",
+      "pricing": {
+        "kind": "constant",
+        "input": 0.6,
+        "cachedInput": 0.012,
+        "output": 2.4
+      },
+      "perf": {
+        "tps": 583,
+        "ttftSec": 0.6,
+        "successRate": null,
+        "latencySec": null,
+        "source": "deeprelay 模型页 7 天 p50",
+        "measuredAt": "2026-12-03"
+      },
+      "notes": [
+        "速度 +158% 但贵 5-10 倍"
+      ],
+      "warnings": [],
+      "source": "manual",
+      "sourceUrl": "https://deeprelay.ai/models/deeprelay/deepseek-v4.1-flash",
+      "fetchedAt": "2026-12-03T01:00:00Z"
+    },
+    {
+      "rowId": "uncensored-abliterated",
+      "providerId": "uncensoredlabs",
+      "modelName": "deepseek-v4.1-flash-abliterated",
+      "variant": "abliterated",
+      "currency": "USD",
+      "pricing": {
+        "kind": "constant",
+        "input": 0.12,
+        "cachedInput": null,
+        "output": 0.45
+      },
+      "perf": null,
+      "notes": [],
+      "warnings": [],
+      "source": "manual",
+      "sourceUrl": "https://uncensoredlabs.dev/models/deepseek-v4.1-flash-fast",
+      "fetchedAt": "2026-12-03T01:00:00Z"
+    },
+    {
+      "rowId": "uncensored-fast",
+      "providerId": "uncensoredlabs",
+      "modelName": "deepseek-v4.1-flash-fast",
+      "variant": "fast",
+      "currency": "USD",
+      "pricing": {
+        "kind": "constant",
+        "input": 0.01,
+        "cachedInput": 0.002,
+        "output": 0.08
+      },
+      "maxOutput": 262144,
+      "contextWindow": 1048576,
+      "perf": {
+        "tps": 114.8,
+        "ttftSec": 1.1,
+        "successRate": 97.1,
+        "latencySec": null,
+        "source": "uncensoredlabs 模型页（24h）",
+        "measuredAt": "2026-12-03"
+      },
+      "notes": [
+        "全场最低输出价",
+        "prepaid credit 永不过期",
+        "支付仅加密货币"
+      ],
+      "warnings": [
+        "价格低于成本线（约官方 1/10），权重真实性未经第三方核验（标注 original weights）"
+      ],
+      "source": "html",
+      "sourceUrl": "https://uncensoredlabs.dev/models/deepseek-v4.1-flash-fast",
+      "fetchedAt": "2026-12-03T01:43:23.908Z"
+    },
+    {
+      "rowId": "uncensored-standard",
+      "providerId": "uncensoredlabs",
+      "modelName": "deepseek-v4.1-flash-1017",
+      "variant": "standard（原版权重）",
+      "currency": "USD",
+      "pricing": {
+        "kind": "constant",
+        "input": 0.12,
+        "cachedInput": 0.019,
+        "output": 0.45
+      },
+      "perf": null,
+      "notes": [
+        "与 fast 变体价差 12 倍"
+      ],
+      "warnings": [],
+      "source": "manual",
+      "sourceUrl": "https://uncensoredlabs.dev/models/deepseek-v4.1-flash-fast",
+      "fetchedAt": "2026-12-03T01:00:00Z"
+    },
+    {
+      "rowId": "crowllm-discount",
+      "providerId": "crowllm",
+      "modelName": "deepseek-ai/deepseek-v4.1-flash-1017",
+      "variant": "折扣渠道",
+      "currency": "USD",
+      "pricing": {
+        "kind": "constant",
+        "input": 0.0015,
+        "cachedInput": 0.00003,
+        "output": 0.006
+      },
+      "pricingNote": "付费模型挂在 enable_groups:[\"pro\"]，需订阅进 pro group 才能调",
+      "enableGroups": [
+        "pro"
+      ],
+      "perf": {
+        "tps": 124.45,
+        "ttftSec": 10.85,
+        "successRate": 93.69,
+        "latencySec": 19.311,
+        "requestCount24h": 153116,
+        "source": "crowllm /api/perf-metrics/summary（24h）",
+        "measuredAt": "2026-12-03"
+      },
+      "notes": [],
+      "warnings": [
+        "延迟高（avg latency ~18.6s、TTFT ~10.5s）成功率 ~94%"
+      ],
+      "source": "api",
+      "sourceUrl": "https://crowllm.com/api/pricing",
+      "fetchedAt": "2026-12-03T01:43:23.061Z"
+    },
+    {
+      "fetchedAt": "2026-12-03T01:00:00Z",
+      "fallback": true,
+      "rowId": "crowllm-free",
+      "providerId": "crowllm",
+      "modelName": "deepseek-v4.1-flash-1017:free",
+      "variant": ":free 免费版",
+      "currency": "USD",
+      "pricing": {
+        "kind": "constant",
+        "input": 0,
+        "cachedInput": 0,
+        "output": 0
+      },
+      "perf": {
+        "tps": 31.6,
+        "ttftSec": null,
+        "successRate": 3.76,
+        "latencySec": 30.3
+      },
+      "notes": [],
+      "warnings": [
+        "成功率 3.8% 基本不可用"
+      ],
+      "source": "manual-fallback",
+      "sourceUrl": "https://crowllm.com/api/pricing"
+    },
+    {
+      "rowId": "crowllm-near-official",
+      "providerId": "crowllm",
+      "modelName": "deepseek-v4.1-flash-1017",
+      "variant": "近官方渠道",
+      "currency": "USD",
+      "pricing": {
+        "kind": "constant",
+        "input": 0.3,
+        "cachedInput": 0.006,
+        "output": 1.2
+      },
+      "pricingNote": "付费模型挂在 enable_groups:[\"pro\"]，需订阅进 pro group 才能调",
+      "enableGroups": [
+        "pro"
+      ],
+      "perf": {
+        "tps": 101.73,
+        "ttftSec": 5.593,
+        "successRate": 96.34,
+        "latencySec": 11.626,
+        "requestCount24h": 24135,
+        "source": "crowllm /api/perf-metrics/summary（24h）",
+        "measuredAt": "2026-12-03"
+      },
+      "notes": [],
+      "warnings": [],
+      "source": "api",
+      "sourceUrl": "https://crowllm.com/api/pricing",
+      "fetchedAt": "2026-12-03T01:43:23.061Z"
+    },
+    {
+      "rowId": "experiential",
+      "providerId": "experiential",
+      "modelName": "deepseek-v4.1-flash-1017",
+      "variant": "瀑布路由（目录价）",
+      "currency": "USD",
+      "pricing": {
+        "kind": "constant",
+        "input": 0.3,
+        "cachedInput": 0.006,
+        "output": 1.2
+      },
+      "pricingNote": "目录价；Pro/Max/Ultra 套餐每日额度内免费，超额按此价扣 credit；低价 reka 路 $0.15/$0.60 但 76.9 tok/s 明显慢",
+      "waterfall": [
+        {
+          "rank": 1,
+          "provider": "Azure Foundry via Experiential Cloud",
+          "input": 0.38,
+          "output": 1.5,
+          "uptime": 99.8,
+          "tps": 236,
+          "ttftMs": 882
+        },
+        {
+          "rank": 2,
+          "provider": "Experiential Cloud",
+          "input": 0.3,
+          "output": 1.2,
+          "uptime": 99.9,
+          "tps": 260,
+          "ttftMs": 597
+        },
+        {
+          "rank": 3,
+          "provider": "reka via Experiential Cloud",
+          "input": 0.15,
+          "output": 0.6,
+          "uptime": 100,
+          "tps": 76.9,
+          "ttftMs": 1240
+        }
+      ],
+      "perf": {
+        "tps": 260,
+        "ttftSec": 0.627,
+        "successRate": 99.9,
+        "latencySec": null,
+        "source": "experiential 模型页瀑布路由",
+        "measuredAt": "2026-12-03"
+      },
+      "notes": [
+        "每日额度内免费（Pro 700cr/天）",
+        "ZDR 零数据保留可强制",
+        "BYOK 免限流不计 credit"
+      ],
+      "warnings": [
+        "目录价含路由瀑布：低价 reka 路 76.9 tok/s 明显慢于主路"
+      ],
+      "source": "html",
+      "sourceUrl": "https://platform.experientiallabs.ai/models/deepseek-v4.1-flash-1017",
+      "fetchedAt": "2026-12-03T01:43:25.450Z"
+    }
+  ],
+  "plans": [
+    {
+      "id": "bailian-token-plan",
+      "providerId": "bailian",
+      "name": "百炼 Token Plan 个人版",
+      "currency": "CNY",
+      "mechanism": "credits-expire",
+      "tiers": [
+        {
+          "id": "lite",
+          "name": "Lite",
+          "monthlyFee": 39,
+          "newCustomerFee": 19.5,
+          "creditsPerMonth": 20000,
+          "costPerCredit": 0.00195,
+          "breakevenUtil": 19.5
+        },
+        {
+          "id": "essential",
+          "name": "Essential",
+          "monthlyFee": 79,
+          "newCustomerFee": 39.5,
+          "creditsPerMonth": 45000,
+          "costPerCredit": 0.00176,
+          "breakevenUtil": 17.6
+        },
+        {
+          "id": "standard",
+          "name": "Standard",
+          "monthlyFee": 139,
+          "creditsPerMonth": 80000,
+          "costPerCredit": 0.00174,
+          "breakevenUtil": 17.4
+        },
+        {
+          "id": "pro",
+          "name": "Pro",
+          "monthlyFee": 312,
+          "creditsPerMonth": 200000,
+          "costPerCredit": 0.00156,
+          "breakevenUtil": 15.6
+        },
+        {
+          "id": "topup-pack",
+          "name": "用量包",
+          "monthlyFee": 100,
+          "creditsPerMonth": 20000,
+          "costPerCredit": 0.005,
+          "breakevenUtil": null,
+          "note": "仅救急"
+        }
+      ],
+      "rules": {
+        "creditFaceValue": "1 Credit ≈ ¥0.01 目录价面值（官方示例反推，推断值）",
+        "nightDiscount": "每晚 22:00-08:00 DeepSeek 全系 Credits 5 折（比按量闲时窗口宽）",
+        "hardConstraints": [
+          "仅限编程/智能体工具交互使用，禁止自动化批量调用",
+          "额度用尽即阻断，不转按量",
+          "个人版不可退订/降配",
+          "数据用于训练（团队版不训练）",
+          "仅华北2北京"
+        ],
+        "covers": "deepseek-v4.1-flash / -1017"
+      }
+    },
+    {
+      "id": "deeprelay-flat",
+      "providerId": "deeprelay",
+      "name": "deeprelay flat plan",
+      "currency": "USD",
+      "mechanism": "flat-allowance",
+      "tiers": [
+        {
+          "id": "base",
+          "name": "Base",
+          "monthlyFee": 0.99,
+          "allowanceInputM": 500,
+          "allowanceOutputM": 50,
+          "weeklyCapInputM": 125,
+          "weeklyCapOutputM": 12.5
+        },
+        {
+          "id": "plus",
+          "name": "Plus",
+          "monthlyFee": 4.99,
+          "allowanceInputM": 2500,
+          "allowanceOutputM": 250,
+          "weeklyCapInputM": 625,
+          "weeklyCapOutputM": 62.5
+        }
+      ],
+      "rules": {
+        "weights": "V4.1-Flash-1017 ×1、GLM 5.3 Flash ×1.75、GLM 5.3 ×12、GLM 5.4 ×12、Kimi K3.1 Pro ×30",
+        "cachePolicy": "套餐内缓存命中按全价输入扣额度（不享受缓存折扣）",
+        "excess": "超量后按 PAYG 原价扣余额",
+        "extras": "另含 Claude Code/Codex 联网搜索 100 次/月（Plus 500 次）",
+        "breakeven": "月输出 > ~4M tokens（闲时）即值回 $0.99",
+        "weeklyReset": "周上限按周重置"
+      }
+    },
+    {
+      "id": "uncensored-30day",
+      "providerId": "uncensoredlabs",
+      "name": "UncensoredLabs 30 天折扣包",
+      "currency": "USD",
+      "mechanism": "discount-window",
+      "tiers": [
+        {
+          "id": "developer",
+          "name": "Developer",
+          "monthlyFee": 20,
+          "includedCredit": 20,
+          "discount": 0.025
+        },
+        {
+          "id": "growth",
+          "name": "Growth",
+          "monthlyFee": 50,
+          "includedCredit": 50,
+          "discount": 0.05
+        },
+        {
+          "id": "scale",
+          "name": "Scale",
+          "monthlyFee": 200,
+          "includedCredit": 200,
+          "discount": 0.1
+        }
+      ],
+      "rules": {
+        "essence": "充值送折扣窗口：额度 1:1 永不过期，折扣 30 天有效且不叠加；小额直接 $3 起充即可",
+        "payment": "仅加密货币（BTC/ETH/USDT/XMR 等），合规风险自担"
+      }
+    },
+    {
+      "id": "crowllm-subscription",
+      "providerId": "crowllm",
+      "name": "CrowLLM 订阅（批发 credit）",
+      "currency": "USD",
+      "mechanism": "bulk-credits",
+      "tiers": [
+        {
+          "id": "starter",
+          "name": "Starter",
+          "monthlyFee": 5,
+          "credits": 25,
+          "multiplier": 5
+        },
+        {
+          "id": "plus",
+          "name": "Plus",
+          "monthlyFee": 10,
+          "credits": 50,
+          "multiplier": 5
+        },
+        {
+          "id": "pro",
+          "name": "Pro",
+          "monthlyFee": 25,
+          "credits": 125,
+          "multiplier": 5
+        },
+        {
+          "id": "max",
+          "name": "Max",
+          "monthlyFee": 50,
+          "credits": 300,
+          "multiplier": 6
+        }
+      ],
+      "tiersNote": "API 实时返回（subscription/plans）：Pro $25 含 $125 credit、Max $50 含 $300 credit；llms.txt/官网文案的 Pro $19.99/$110、Max 3× 与 API 不一致，以 API 为准",
+      "rules": {
+        "creditValue": "credit 1:1 = 美元余额，quota_reset_period=never 永不重置",
+        "access": "付费模型都挂在 enable_groups:[\"pro\"]，要买套餐（进 pro group）才能调；纯免费账号只能用 :free 系列——订阅不只是批发 credit，还是准入门槛",
+        "extras": "订阅另解除每分钟请求上限、零余额也能用免费模型"
+      },
+      "tiersSource": "api-live"
+    },
+    {
+      "id": "experiential-pro",
+      "providerId": "experiential",
+      "name": "Experiential 限额免费套餐",
+      "currency": "USD",
+      "mechanism": "daily-free-allowance",
+      "tiers": [
+        {
+          "id": "pro",
+          "name": "Pro",
+          "monthlyFee": 20,
+          "dailyFreeCredits": 700,
+          "planCreditsPerMonth": 2000,
+          "rpm": 100,
+          "tpm": 1000000,
+          "dailyTokenCap": 10000000
+        },
+        {
+          "id": "max",
+          "name": "Max",
+          "monthlyFee": 200,
+          "dailyFreeCredits": 7000,
+          "planCreditsPerMonth": 20000,
+          "rpm": 1000,
+          "tpm": 10000000,
+          "dailyTokenCap": 100000000
+        },
+        {
+          "id": "ultra",
+          "name": "Ultra",
+          "monthlyFee": 2000,
+          "dailyFreeCredits": 70000,
+          "planCreditsPerMonth": 200000,
+          "rpm": 10000,
+          "tpm": 100000000,
+          "dailyTokenCap": 1000000000
+        }
+      ],
+      "rules": {
+        "creditValue": "1 credit = $0.01 面值，1:1 抵扣目录价",
+        "mechanism": "核心模型（含 DeepSeek V4.1 Flash / -1017）每日额度内免费；超额后按目录原价 $0.30/$1.20 扣 credit，也可选暂停",
+        "reset": "每日额度 00:00 UTC 重置",
+        "extras": "ZDR 零数据保留可强制；BYOK 免限流不计 credit；瀑布路由 99.9% 可用",
+        "freeAccount": "免费账号：10 RPM/250K TPM/1M tokens 每天共享核心模型，需 $1 信用卡验证（退还）"
+      }
+    }
+  ],
+  "crowllmPromo": {
+    "topupBonusPercent": 100,
+    "endsAt": 1798750800,
+    "endsAtHuman": "2026-12-31（UTC）",
+    "note": "充值 +100% 加赠：PAYG 实际成本再减半"
+  },
+  "experientialWaterfall": [
+    {
+      "rank": 1,
+      "provider": "Azure Foundry via Experiential Cloud",
+      "input": 0.38,
+      "output": 1.5,
+      "uptime": 99.8,
+      "tps": 236,
+      "ttftMs": 882
+    },
+    {
+      "rank": 2,
+      "provider": "Experiential Cloud",
+      "input": 0.3,
+      "output": 1.2,
+      "uptime": 99.9,
+      "tps": 260,
+      "ttftMs": 627
+    },
+    {
+      "rank": 3,
+      "provider": "reka via Experiential Cloud",
+      "input": 0.15,
+      "output": 0.6,
+      "uptime": 100,
+      "tps": 76.9,
+      "ttftMs": 1240
+    }
+  ],
+  "nonStandardWarnings": [
+    "OpenGateway max_output 仅 64K（官方 384K）",
+    "CrowLLM 折扣渠道延迟高（avg latency 18.6s、TTFT 10.5s）成功率 ~94%；`:free` 成功率 3.8% 基本不可用",
+    "UncensoredLabs fast 价格低于成本线（约官方 1/10），权重真实性未经第三方核验（标注 original weights）",
+    "deeprelay 是唯一三源权重核验（matched 3 independent deployments）",
+    "Experiential 目录价含路由瀑布：低价 reka 路 76.9 tok/s 明显慢于主路 260 tok/s",
+    "OpenGateway Eco/UltraFast 不公布吞吐/TTFT（五家网关唯一），−90% 价格可能意味着排队/共享算力"
+  ],
+  "meta": {
+    "refreshCapability": {
+      "opengateway": "auto-api",
+      "crowllm": "auto-api",
+      "deeprelay": "auto-html",
+      "uncensoredlabs": "auto-html",
+      "experiential": "auto-html",
+      "deepseek-official": "manual",
+      "bailian": "manual",
+      "siliconflow": "manual"
+    },
+    "warnings": [
+      "crowllm pricing 未找到 deepseek-v4.1-flash-1017:free"
+    ]
+  }
+}

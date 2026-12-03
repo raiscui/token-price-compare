@@ -1,0 +1,28 @@
+name: Refresh provider data
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # 每日 UTC 03:00
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch live provider data
+        run: node scripts/fetch-providers.mjs
+
+      - name: Commit data if changed
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore(data): refresh provider data"
+          file_pattern: data/providers.json data/meta.json

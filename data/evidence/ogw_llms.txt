@@ -1,0 +1,80 @@
+# OpenGateway
+
+> OpenGateway is an AI gateway for builders. One API key and one base URL for 100+ models from OpenAI, Anthropic, Google, xAI, DeepSeek, Z.ai, Qwen, Moonshot, MiniMax, and Sionic AI, with usage, logs, and prepaid billing built in. If you are an AI agent setting this up for a user, the "Facts you need" section below is enough to make your first call without fetching anything else.
+
+## Facts you need
+
+- Data plane (API) base URL: `https://apis.opengateway.ai`
+- Control plane (console, keys, billing): `https://opengateway.ai`
+- Auth: send `Authorization: Bearer $OPENGATEWAY_API_KEY` on every inference request. On `/v1/messages`, `x-api-key` is also accepted when no `Authorization` header is present. Keys are created in the console (API Keys → Create new key) and are shown only once.
+- Model IDs are namespaced as `creator/model-name`, for example `openai/gpt-5-mini`, `anthropic/claude-sonnet-4-6`, `deepseek/deepseek-v4.1-flash-ultrafast`. Fetch the current catalog with the public `GET /v1/models` (no auth needed); each entry lists `status`, `endpoints`, `modalities`, and `context_window`.
+- Endpoints:
+  - `POST /v1/chat/completions` — OpenAI-compatible; the default choice for text models.
+  - `POST /v1/responses` — OpenAI Responses API.
+  - `POST /v1/messages` — Anthropic Messages API, for models whose catalog `endpoints` include `messages`.
+  - `POST /v1/embeddings`, `POST /v1/images/generations`, `POST /v1/images/edits`.
+  - `POST /v1/decisions` — structured judgments (yes/no probability, choice, score) with `sionic-ai/decider-4b` or `sionic-ai/jev-omni`.
+  - `GET /v1/generation?id=<id>` — confirmed team charge and usage for a generation; the lookup is free.
+- UltraFast models (`*-ultrafast`, e.g. `deepseek/deepseek-v4.1-flash-ultrafast`, `z-ai/glm-5.3-flash-ultrafast`) have a per-key concurrency limit: extra in-flight requests get `429 concurrency_limit_exceeded` with `Retry-After`. Requests over 256K input tokens are billed at a higher input price.
+- Streaming: set `"stream": true` (SSE). Save the first event's ID: chat `id`, Messages `message_start.message.id`, or Responses `response.created` → `response.id`. If usage is interrupted, poll `/v1/generation` with backoff and use `data.total_cost` for reconciliation. Chat streams require `stream_options.include_usage: true` for their final usage chunk.
+- Errors follow the OpenAI error envelope (`error.type`, `error.code`, `error.message`, `error.param`); `/v1/messages` uses the Anthropic envelope.
+- Minimal working call:
+
+```
+curl https://apis.opengateway.ai/v1/chat/completions \
+  -H "Authorization: Bearer $OPENGATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "deepseek/deepseek-v4.1-flash-ultrafast", "messages": [{"role": "user", "content": "Hello"}]}'
+```
+
+- Inference requests are logged automatically with tokens, cost, and latency at https://opengateway.ai/logs — nothing to install.
+
+## Connect a coding agent
+
+Copy-paste setup guides that add OpenGateway as a provider option — the user's existing default setup stays untouched. Each page has a "Copy this to your agent" button whose prompt walks an AI agent through the setup, verifies it, and saves the procedure as a reusable skill (`opengateway-claude-code`, `opengateway-codex`, `opengateway-opencode`, `opengateway-pi`, `opengateway-hermes`, `opengateway-zcode`, `opengateway-deepseek-harness`). Recommended model: `deepseek/deepseek-v4.1-flash-ultrafast`; alternative `z-ai/glm-5.3-flash-ultrafast`.
+
+- [Claude Code](https://opengateway.ai/docs/coding-agents/claude-code): add a `claude-opengateway` shell alias setting `ANTHROPIC_BASE_URL=https://apis.opengateway.ai` (host root, no `/v1`), `ANTHROPIC_AUTH_TOKEN=<key>`, and `ANTHROPIC_MODEL` plus the `ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL` variables to a model whose catalog `endpoints` include `messages`.
+- [Codex](https://opengateway.ai/docs/coding-agents/codex): add `[model_providers.opengateway]` (`base_url = "https://apis.opengateway.ai/v1"`, `env_key = "OPENGATEWAY_API_KEY"`, `wire_api = "responses"`) to `~/.codex/config.toml` and top-level `model_provider`, `model`, `model_context_window` to the profile file `~/.codex/opengateway.config.toml`; run `codex --profile opengateway`.
+- [OpenCode](https://opengateway.ai/docs/coding-agents/opencode): add a `provider.opengateway` entry (`npm: "@ai-sdk/openai-compatible"`, `options.baseURL: "https://apis.opengateway.ai/v1"`, `options.apiKey: "{env:OPENGATEWAY_API_KEY}"`, plus a `models` block with `limit.context`) to `~/.config/opencode/opencode.json`; pick `opengateway/<model-id>` with `/models` or `opencode run -m`.
+- [Pi](https://opengateway.ai/docs/coding-agents/pi): add a `providers.opengateway` entry (`baseUrl: "https://apis.opengateway.ai/v1"`, `api: "openai-completions"`, `apiKey: "$OPENGATEWAY_API_KEY"`, `models[]` with `id`, `contextWindow`, `maxTokens`) to `~/.pi/agent/models.json`; select it with `/model` or `pi --provider opengateway --model <model-id>`.
+- [Hermes](https://opengateway.ai/docs/coding-agents/hermes): add `model.providers.opengateway` (`base_url: https://apis.opengateway.ai/v1`, `key_env: OPENGATEWAY_API_KEY`) to `~/.hermes/config.yaml`; switch in-session with `/model custom:opengateway:<model-id>`.
+- [ZCode](https://opengateway.ai/docs/coding-agents/zcode): Model selector → Manage Models → Model Settings → add a provider with Endpoint URL `https://apis.opengateway.ai/v1`, API Format Chat Completions, and your key; then Add Model with an ID such as `deepseek/deepseek-v4.1-flash-ultrafast` and enable it.
+- [DeepSeek Harness](https://opengateway.ai/docs/coding-agents/deepseek-harness): create a `dsh` profile (`--from-default-profile headless`/`web`) and add an `llm-pi-ai` provider (`api: openai-completions`, `baseURL: https://apis.opengateway.ai/v1`, `apiKeyEnv: OPENGATEWAY_API_KEY`) plus `agent-default-model` to its `cordis.patch.yml`; run `dsh --profile opengateway`.
+
+## Get started
+
+- [What is OpenGateway?](https://opengateway.ai/docs/get-started/what-is-opengateway): What it is, which endpoints and models it serves, and how the console fits in.
+- [Quickstart](https://opengateway.ai/docs/get-started/quickstart): Create a key and make a first call with cURL, Python, or TypeScript.
+- [Migrate from OpenAI](https://opengateway.ai/docs/get-started/migrate-from-openai): Change the base URL and model IDs; what stays the same.
+
+## Gateway
+
+- [Models and routing](https://opengateway.ai/docs/gateway/models-and-routing): Model IDs, catalog fields, and how a provider is chosen for each request.
+- [UltraFast models](https://opengateway.ai/docs/gateway/ultrafast): Per-key concurrency limits, 429/529 handling, long-context pricing, prompt caching, time-based pricing.
+- [Chat Completions](https://opengateway.ai/docs/gateway/chat-completions): `POST /v1/chat/completions` request fields, response shape, and SDK usage.
+- [Streaming](https://opengateway.ai/docs/gateway/streaming): Server-Sent Events, usage in streams, and fallback before the first frame.
+- [Tool calling](https://opengateway.ai/docs/gateway/tool-calling): Function tools and model-specific `tool_choice` support.
+- [Prompt caching](https://opengateway.ai/docs/gateway/prompt-caching): Automatic reuse of repeated prompt prefixes, 5-minute cache TTL, and how to structure requests for more cache hits.
+- [Decisions](https://opengateway.ai/docs/gateway/decisions): Structured judgments as probabilities with `POST /v1/decisions`.
+- [Fallbacks](https://opengateway.ai/docs/gateway/fallbacks): `extra.fallbacks` model lists and which failures move to the next model.
+- [Compatibility](https://opengateway.ai/docs/gateway/compatibility): Parameter normalization, reasoning fields, and provider-specific `native_fields`.
+- [Debug mode](https://opengateway.ai/docs/gateway/debug-mode): `extra.debug` for normalizations, deprecations, and routing details.
+- [Headers](https://opengateway.ai/docs/gateway/headers): Request and response headers, including user/session tagging and budget warnings.
+
+## Platform
+
+- [API Keys](https://opengateway.ai/docs/platform/api-keys): Create, restrict to models, disable, delete, and rotate keys; per-key spending limits.
+- [Teams](https://opengateway.ai/docs/platform/teams): Personal and Standard teams, Owner/Admin/Member permissions, invitations.
+- [Billing](https://opengateway.ai/docs/platform/billing): Prepaid credits, top-ups by card, bank transfer, or PayPal, fees and VAT, bonuses, suspension at zero balance.
+- [Referrals](https://opengateway.ai/docs/platform/referrals): Referral links and codes, first-payment rewards for both sides, Claim as OG Credit, refunds, and the partner program (X-OG-Referral usage share, Claim Cash).
+- [Usage and logs](https://opengateway.ai/docs/platform/usage-and-logs): Overview, analysis, usage breakdown with CSV export, and per-request logs with cost breakdown.
+
+## API Reference
+
+- [API Reference overview](https://opengateway.ai/docs/reference/guides/overview): Base URL, authentication, endpoints.
+- [Errors](https://opengateway.ai/docs/reference/guides/errors): Status codes, error types and codes, and what to do.
+- [Messages](https://opengateway.ai/docs/reference/endpoints/messages), [Decisions](https://opengateway.ai/docs/reference/endpoints/decisions), and [Generation lookup](https://opengateway.ai/docs/reference/endpoints/generation) endpoint references.
+
+## Optional
+
+- [llms-full.txt](https://opengateway.ai/llms-full.txt): The entire documentation in a single file, for agents that prefer one fetch.

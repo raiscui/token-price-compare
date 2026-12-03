@@ -1,0 +1,118 @@
+# CrowLLM
+
+> CrowLLM is a hosted AI API gateway: one key, one OpenAI-compatible endpoint, one wallet, and every major model provider behind it. A shelf of models is priced at zero and stays there — no card, no trial timer, no countdown to a paywall. Everything else bills per token, and the catalogue prints the vendors' published rate next to ours instead of hiding the gap. Every latency, success-rate and traffic number on this site is measured from requests people actually made through this gateway: a health check is not counted as traffic, so a model that served nothing today is reported as quiet, not as healthy.
+
+Base URLs, because getting this wrong is everyone's first 404:
+
+- `https://crowllm.com/v1` for OpenAI SDKs and anything OpenAI-shaped — those clients append the endpoint path themselves.
+- `https://crowllm.com` for Anthropic-shaped clients — they build the path, so a `/v1` prefix there asks for `/v1/v1/messages` and fails.
+- `https://crowllm.com/v1beta` for Gemini-shaped clients.
+
+How it behaves:
+
+- The catalogue is readable without a key: `GET https://crowllm.com/v1/models` answers anonymously, so a client can point at the gateway before anything is provisioned.
+- A key is scoped if you want it: model list, IP allowlist, spend cap, expiry. None of that is forced — a key should work from a train, not only from home.
+- A call that comes back without an answer is refunded, not billed. Every response carries the request id in `X-Request-Id`; quote that id when you ask us about a call.
+- A plan lifts the per-minute request ceiling on model calls when one is in force, and it keeps the zero-cost shelf open even when the wallet reads zero.
+- CrowLLM is hosted. There is nothing to install, no container to run and no server to babysit: point the base URL at us and go.
+
+## Docs
+
+- [Overview](https://crowllm.com/docs): Base URLs, a first request in curl, Python and Node, and what comes back in the usage fields.
+- [Authentication](https://crowllm.com/docs/authentication): API keys, the header each client sends, and keyless model discovery.
+- [API reference](https://crowllm.com/docs/api-reference): Chat Completions, Messages, streaming, tool calls, vision input, token counting, embeddings, images, audio and rerank.
+- [Claude Code](https://crowllm.com/docs/claude-code): Point the terminal coding agent at CrowLLM and keep every agent feature.
+- [All integrations](https://crowllm.com/docs/integrations): The searchable catalogue behind every guide below, with the base URL and wire format each client wants.
+
+### Integration guides
+
+Coding agents:
+
+- [Codex CLI](https://crowllm.com/docs/integrations/codex-cli): A provider table in config.toml on the Responses API.
+- [OpenCode](https://crowllm.com/docs/integrations/opencode): One provider block in opencode.json, models listed by id.
+- [Aider](https://crowllm.com/docs/integrations/aider): Two environment variables and a model prefix.
+
+Editor agents:
+
+- [Cline](https://crowllm.com/docs/integrations/cline): API Provider set to OpenAI Compatible, three fields.
+- [Roo Code](https://crowllm.com/docs/integrations/roo-code): The same three fields, plus per-mode models.
+- [Kilo Code](https://crowllm.com/docs/integrations/kilo-code): OpenAI Compatible provider, same four values.
+- [Continue](https://crowllm.com/docs/integrations/continue): config.yaml, four fields, every IDE Continue supports.
+
+Chat clients:
+
+- [Open WebUI](https://crowllm.com/docs/integrations/open-webui): One connection entry, then every model appears in the picker.
+- [LibreChat](https://crowllm.com/docs/integrations/librechat): A custom endpoint in librechat.yaml that fetches its own models.
+- [LobeChat](https://crowllm.com/docs/integrations/lobechat): Point the OpenAI provider at the gateway, then list ids.
+- [AnythingLLM](https://crowllm.com/docs/integrations/anythingllm): Generic OpenAI provider, plus an embedding choice.
+- [Cherry Studio](https://crowllm.com/docs/integrations/cherry-studio): A custom provider with its own model list and icon.
+- [Chatbox](https://crowllm.com/docs/integrations/chatbox): A desktop client with a custom provider in two screens.
+- [NextChat](https://crowllm.com/docs/integrations/nextchat): Three environment variables and a curated model list.
+
+Roleplay front ends:
+
+- [SillyTavern](https://crowllm.com/docs/integrations/sillytavern): Custom (OpenAI-compatible) source, Chat Completion mode, one URL and one key.
+
+SDKs and libraries:
+
+- [OpenAI SDK](https://crowllm.com/docs/integrations/openai-sdk): The official client, one base URL, every surface behind it.
+- [Anthropic SDK](https://crowllm.com/docs/integrations/anthropic-sdk): Bare origin, because the SDK appends /v1/messages.
+- [LangChain](https://crowllm.com/docs/integrations/langchain): ChatOpenAI with a base URL, or ChatAnthropic for the other shape.
+- [Vercel AI SDK](https://crowllm.com/docs/integrations/vercel-ai-sdk): createOpenAICompatible, then generateText or streamText as usual.
+- [OpenAI Agents SDK](https://crowllm.com/docs/integrations/openai-agents): Set a default client, keep the agents.
+- [Google Gen AI SDK](https://crowllm.com/docs/integrations/google-genai): A custom base URL on the Gemini-native surface.
+
+Automation and evals:
+
+- [Dify](https://crowllm.com/docs/integrations/dify): The OpenAI-compatible plugin, with the base URL per model.
+- [n8n](https://crowllm.com/docs/integrations/n8n): Override the Base URL on the OpenAI credential.
+- [Promptfoo](https://crowllm.com/docs/integrations/promptfoo): Compare models on your own traffic before you ship a prompt.
+
+## Pages
+
+- [Pricing](https://crowllm.com/pricing): Per-token rates against the vendors' published prices, the discount, and the three monthly plans.
+- [Model catalogue](https://crowllm.com/models): Every model on the shelf, filterable by free / earned / paid, vendor and modality. Any model page is `https://crowllm.com/models/<model-id>`.
+- [Live status](https://crowllm.com/status): Uptime and a per-model ledger of success rate, failed calls, latency and throughput, all from real traffic.
+- [Rankings](https://crowllm.com/rankings): What this gateway actually served today, this week, this month and this year, by vendor and model.
+- [Playground](https://crowllm.com/playground): Try a model in the browser before wiring it into code. Requires an account.
+- [Sign up](https://crowllm.com/sign-up): Free, email only, no payment method asked for.
+
+## Plans
+
+Monthly, billed through Whop. The second figure is the credit that lands on the account.
+
+- [Starter — $4.99/mo, $25 credit](https://crowllm.com/pricing): No per-minute ceiling, zero-cost shelf open at a zero balance.
+- [Plus — $9.99/mo, $50 credit](https://crowllm.com/pricing): Same two limits lifted, twice the runway.
+- [Pro — $19.99/mo, $110 credit](https://crowllm.com/pricing): The most credit per dollar of the three.
+
+None of this is required. The free shelf stays open, and pay-as-you-go works without a subscription: a top-up credits a small bonus on top of what it buys, and `/api/status` publishes the percentage and the day the bonus ends.
+
+## Live data
+
+All six are open, keyless JSON. Read them instead of trusting this file — it is the honest version of the numbers.
+
+- [Gateway status](https://crowllm.com/api/status): Build version, feature switches, currency settings and the current top-up bonus.
+- [Traffic](https://crowllm.com/api/status/traffic): Requests, tokens and tokens per minute over the reporting window.
+- [Hourly history](https://crowllm.com/api/status/history): Per-hour request and success counts.
+- [Per-model metrics](https://crowllm.com/api/perf-metrics/summary?hours=24): Latency, time to first token, success rate and throughput per model, with a `quiet_hours` parameter for the ones that served nothing in the window.
+- [Price list](https://crowllm.com/api/pricing): Model, vendor, ratio and which groups can serve it. Every row carries the window it measured over and when it was read.
+- [Plan catalogue](https://crowllm.com/api/subscription/plans): Titles, prices and the credit each plan grants.
+
+## Feed
+
+- [Blog feed](https://crowllm.com/blog/rss.xml): Every post, dated. The document says where this is, so a reader that follows the site hears about a post without visiting it.
+
+## Optional
+
+- [About](https://crowllm.com/about): Who runs this and why.
+- [Deals](https://crowllm.com/deals): Every model sold below its vendor's published rate, with the saving computed from the live catalogue rather than promised by hand.
+- [Compare](https://crowllm.com/compare): Two models side by side - price from the catalogue, latency and success rate measured from real traffic. Any pair is a URL: `/compare/model-a/model-b`.
+- [Changelog](https://crowllm.com/changelog): What shipped and when, newest first, in a form a customer can verify.
+- [Trust](https://crowllm.com/trust): What an account stores, which processors a request passes through, how payment notifications are verified, and where to report a problem.
+- [Per-model files](https://crowllm.com/models): every model page also answers at `/models/<model>/llms.txt` with its price, endpoint and a runnable request.
+- [Discord](https://discord.gg/crow): Where outages and price changes get posted.
+- [Terms of Service](https://crowllm.com/terms-of-service), [Privacy policy](https://crowllm.com/privacy-policy), [Refund policy](https://crowllm.com/refund-policy) and [EULA](https://crowllm.com/eula). Each is published as a PDF too, under `/legal/`.
+- [robots.txt](https://crowllm.com/robots.txt), [sitemap.xml](https://crowllm.com/sitemap.xml) and [sitemap-models.xml](https://crowllm.com/sitemap-models.xml): the last one lists every model page the shelf is serving today, rebuilt from the live catalogue.
+- [Share image](https://crowllm.com/og.png): 1200×630 Open Graph card.
+
+Start free, stay if it earns its place.

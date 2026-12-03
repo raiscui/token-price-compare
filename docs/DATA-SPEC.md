@@ -1,0 +1,180 @@
+# DeepSeek V4.1-Flash 各平台价格数据规格（唯一数据真相源）
+
+> 核实时间 2026-12-03，全部来自实时抓取（原始证据在 `evidence-2026-12-03/`）。
+> 价格单位统一为 **USD / 1M tokens**（人民币价按 7.3 换算并列展示）。
+> "闲时/峰值"各行注明时区与钟点，**不同时区的峰谷定义不可混用**。
+
+## 0. 目标模型
+
+`DeepSeek-V4.1-Flash`（最新快照 `-1017`），1M 上下文，最大输出 384K（部分渠道 64K/262K），支持文本+图像输入、思考模式、工具调用。官方模型名 `deepseek-flash`（旧名 deepseek-v4-flash 已退役转路由）。
+
+## 1. 官方 DeepSeek API（参照基准，美元结算）
+
+来源：api-docs.deepseek.com/quick_start/pricing（实时抓取）
+
+| 项目 | 峰值 | 闲时 |
+|---|---|---|
+| 输入 miss | $0.30 | $0.15 |
+| 输入 hit（缓存） | $0.006 | $0.003 |
+| 输出 | $1.20 | $0.60 |
+
+- 峰值 = UTC 01:00-04:00 + 06:00-10:00，**仅工作日**；周末 + 中国法定节假日全天闲时
+- 并发上限 2500；官网文档页实测 TTFT 未公布
+- 无套餐，纯按量 + 充值余额
+
+## 2. 阿里云百炼（人民币，参照）+ Token Plan（套餐）
+
+按量（百炼模型市场实时数据，2026-10-18 快照）：
+
+| 项目 | 峰值 | 闲时（凌晨 2-8 点） |
+|---|---|---|
+| 输入 miss | ¥2 | ¥1 |
+| 输入 hit | ¥0.04 | ¥0.02 |
+| 输出 | ¥8 | ¥4 |
+
+峰谷 = 每天 0:00-2:00 + 8:00-24:00 为峰值（北京时间），仅凌晨 2-8 点闲时。**注意与官方峰值定义完全不同**。v4.1-flash 由快手万擎等三方供应。
+
+**Token Plan 个人版**（覆盖 deepseek-v4.1-flash/-1017）：
+
+| 档 | 月价 | 月额度 | 每 Credit 成本 | 盈亏平衡利用率 |
+|---|---|---|---|---|
+| Lite | ¥39（新客 ¥19.5） | 20,000 cr | ¥0.00195 | 19.5% |
+| Essential | ¥79（新客 ¥39.5） | 45,000 cr | ¥0.00176 | 17.6% |
+| Standard | ¥139 | 80,000 cr | ¥0.00174 | 17.4% |
+| Pro | ¥312 | 200,000 cr | ¥0.00156 | 15.6% |
+| 用量包 | ¥100/个 | 20,000 cr/个 | ¥0.005 | 仅救急 |
+
+- 1 Credit ≈ ¥0.01 目录价面值（官方示例反推，文档未明说，标注为推断）
+- **每晚 22:00-08:00 DeepSeek 全系 Credits 5 折**（比按量闲时窗口宽）
+- 硬约束：仅限编程/智能体工具交互使用，禁止自动化批量调用；额度用尽即阻断不转按量；个人版不可退订/降配；数据用于训练（团队版不训练）；仅华北2北京
+
+## 3. OpenGateway（韩国，prepaid PAYG，无订阅套餐）
+
+来源：apis.opengateway.ai/v1/models（公开 API，实时）+ opengateway.ai/promo
+
+**Eco 变体** `deepseek/deepseek-v4.1-flash-eco`：
+- 输入 $0.030 / 输出 $0.120 / 缓存读 $0.0006（常时 −90%，促销"可能随时结束"）
+- **>256K 总输入 tokens 价格翻倍**：输入 $0.060 / 输出 $0.240 / 缓存 $0.0012
+- 团队折扣不可叠加
+- **吞吐/TTFT 未公开**（五家中唯一不公布速度的）
+
+**UltraFast 变体** `deepseek/deepseek-v4.1-flash-ultrafast`（分时段，KST 韩国时间）：
+
+| 时段（KST） | 折扣 | 输入 | 输出 | 缓存 |
+|---|---|---|---|---|
+| 00:00-10:00 每天 + 周末全天 | −70% | $0.09 | $0.36 | $0.0018 |
+| 工作日 10-13、15-19 点 | −30% | $0.21 | $0.84 | $0.0042 |
+| 工作日 13-15、19-24 点 | −50% | $0.15 | $0.60 | $0.003 |
+
+- 有 per-key 并发限制，超限 429 concurrency_limit_exceeded
+- 上下文 1M，max_output 65,536（比官方 384K 小很多！）
+- API 实时返回当前生效价和下一时段价（pricing.next），数据源可自动刷新
+
+## 4. deeprelay（订阅+超量 PAYG 混合，重点分析对象）
+
+来源：deeprelay.ai/pricing + /models/deeprelay/deepseek-v4.1-flash（实时抓取）
+
+**PAYG** `deeprelay/deepseek-v4.1-flash`：
+- 输入 $0.12 峰 / $0.06 闲；输出 $0.48 峰 / $0.24 闲；缓存 $0.0024/$0.0012
+- 峰值 = UTC 01:00-04:00 + 06:00-10:00 工作日（与官方相同）
+- **实测：226 tok/s，TTFT 2.0s**（7 天 p50）
+- 唯一做三源权重核验（matched 3 independent deployments）
+- Fast 变体 `…-fast`：$0.60/$2.40，583 tok/s TTFT 0.6s（速度+158%但贵 5-10 倍）
+
+**套餐（flat plan）**：
+
+| 档 | 月费 | 月额度 | 周上限 | 覆盖 |
+|---|---|---|---|---|
+| Base | $0.99 | 500M 输入 + 50M 输出 | 125M in + 12.5M out/周，按周重置 | 见下 |
+| Plus | $4.99 | 2.5B in + 250M out | 625M in + 62.5M out/周 | 同上 |
+
+- 覆盖模型与扣费倍率：V4.1-Flash-1017 **×1**、GLM 5.3 Flash ×1.75、GLM 5.3 ×12、GLM 5.4 ×12、Kimi K3.1 Pro ×30
+- **套餐内缓存命中按全价输入扣额度**（不享受缓存折扣）；超量后按 PAYG 原价扣余额
+- 回本点：月输出 > ~4M tokens（闲时）即值回 $0.99
+- 另含 Claude Code/Codex 联网搜索 100 次/月（Plus 500 次）
+
+## 5. UncensoredLabs（瑞士，加密货币支付，prepaid credit 永不过期）
+
+来源：uncensoredlabs.dev/pricing + /models/deepseek-v4.1-flash-fast（实时抓取）
+
+PAYG：
+- **fast 变体** `deepseek-v4.1-flash-fast`：输入 $0.010 / 输出 $0.080 / 缓存 $0.002
+  - 实测 114.8 tok/s，TTFT 1.1s，成功率 97.1%，max output 262K
+  - **全场最低输出价**，但比官方成本低 1/10，量化/蒸馏存疑（标注 original weights）
+- **standard 变体** `deepseek-v4.1-flash-1017`：$0.120/$0.450/$0.019（原版权重）
+- abliterated 变体：$0.120/$0.450
+
+套餐（30 天折扣包，额度本身 1:1 不过期）：
+
+| 档 | 价格 | 内含 | 30 天 token 折扣 |
+|---|---|---|---|
+| Developer | $20 | $20 credits | −2.5% |
+| Growth | $50 | $50 credits | −5% |
+| Scale | $200 | $200 credits | −10% |
+
+- 本质：充值送折扣窗口，折扣不叠加；小额直接 $3 起充即可
+- 支付仅加密货币（BTC/ETH/USDT/XMR 等），合规风险自担
+
+## 6. CrowLLM（订阅=批发 credit，公开数据最全）
+
+来源：crowllm.com/api/{pricing,subscription/plans,status,perf-metrics}（全公开 JSON，实时）
+
+**PAYG**（quota_per_unit = $1 = 500,000 quota；input cost = ratio×$2/M）：
+- `deepseek-ai/deepseek-v4.1-flash-1017`（深度折扣渠道）：输入 **$0.0225** / 输出 **$0.090** / 缓存 $0.00045
+  - 实测 128.9 tok/s，但 avg latency 18.4s、TTFT 10.4s、成功率 94.09%，144k 请求/24h
+- `deepseek-v4.1-flash-1017`（近官方渠道）：输入 $0.075 / 输出 $0.300 / 缓存 $0.0015
+  - 102.7 tok/s，latency 11.5s，成功率 96%
+- `:free` 免费版：31.6 tok/s，**成功率 3.76%（不可用）**
+- 另有 abliterated / uncensored / thinking / expires-on-0910 等多个变体
+- 当前 **充值 +100% 加赠**（至 2026-02-03），PAYG 实际成本再减半
+
+**套餐**（whop 订阅，credit 1:1=美元余额，永不重置 quota_reset_period=never）：
+
+| 档 | 月费 | 内含 credit | 溢价倍数 |
+|---|---|---|---|
+| Starter | $4.99 | $25 | 5.0× |
+| Plus | $9.99 | $50 | 5.0× |
+| Pro | $19.99 | $110 | **5.5×（最优）** |
+| Max | $50 | $150 | 3.0× |
+
+- 订阅另解除每分钟请求上限、零余额也能用免费模型
+- **注意**：付费模型都挂在 `enable_groups:["pro"]`，即要买套餐（进 pro group）才能调，纯免费账号只能用 :free 系列——订阅不只是批发 credit，还是准入门槛
+- 网站宣称价格与 llms.txt 文档不一致处（Starter $25/Plus $50/Pro $110），以 API 实时返回为准
+
+## 7. Experiential Labs（YC，限额内免费+超额目录价，用户已订阅 Pro $20）
+
+来源：experientiallabs.ai/pricing + platform.experientiallabs.ai/llms.txt + 模型页（实时抓取）
+
+**机制（与其他家方向相反）**：
+- 核心模型（GPT-6 Luna / DeepSeek V4.1 Flash / V4.1 Flash 1017 / Clef）**在每日额度内免费**
+- 免费额度：Pro 700 credits/天、Max 7,000/天、Ultra 70,000/天（1 credit = $0.01，即 Pro 每天约 $7 面值）
+- **超额后按目录原价 $0.30/$1.20 扣 credit**（比 Eco/uncensored/deeprelay 贵 5-10 倍）；也可选暂停
+- Plan credits：Pro 2,000/月、Max 20,000/月、Ultra 200,000/月；credit=$0.01 面值 1:1 抵扣
+- 速率限制（pricing 页）：Pro 100 RPM / 1M TPM / 10M tokens每天；Max 1000/10M/100M；Ultra 10000/100M/1B
+- 实测 260 tok/s，TTFT 627ms，99.9% 可用，瀑布路由（主路 Azure Foundry $0.38/$1.50 → Experiential Cloud $0.30/$1.20 → reka $0.15/$0.60）
+- ZDR 零数据保留可强制；BYOK 免限流不计 credit
+- 免费账号：10 RPM/250K TPM/1M tokens每天 共享核心模型，需 $1 信用卡验证（退还）
+
+## 8. 硅基流动（参照，人民币）
+
+V4.1-Flash：与百炼完全同价（¥2/¥1 输入、¥8/¥4 输出、¥0.04/¥0.02 缓存，峰谷时段相同）
+
+## 9. 各模型变体的"非标"提醒（必须在 UI 展示）
+
+- OpenGateway max_output 仅 64K（官方 384K）
+- CrowLLM 折扣渠道延迟高成功率低；`:free` 成功率 3.8%
+- UncensoredLabs fast 价格低于成本线，权重真实性未经第三方核验
+- deeprelay 是唯一三源权重核验
+- Experiential 目录价含路由瀑布，低价 reka 路 76.9 tok/s 明显慢于主路 260 tok/s
+
+## 10. 数据自动刷新能力分级
+
+| 平台 | 公开机器可读接口 | 刷新方式 |
+|---|---|---|
+| OpenGateway | ✅ apis.opengateway.ai/v1/models 无需 key | Actions 每日自动 |
+| CrowLLM | ✅ /api/pricing /api/perf-metrics 等全公开 | Actions 每日自动 |
+| deeprelay | ❌ 仅 HTML（结构规整可解析） | Actions HTML 解析，失败降级人工 |
+| UncensoredLabs | ❌ 仅 HTML（结构规整可解析） | 同上 |
+| Experiential | 部分 llms.txt + 模型页 HTML | 同上 |
+| 官方 DeepSeek | ❌ 仅文档页 | Agent 人工核实 |
+| 百炼 Token Plan | ❌ 需登录控制台 | Agent 人工核实 |

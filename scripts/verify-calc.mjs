@@ -460,6 +460,33 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
     }));
 }
 
+// ============ L. 套餐表年价列（只放常规 7 折标准年价，永不出现 promo 首年价）============
+{
+  const { tierColumns, renderPlanCell } = await import("../src/lib/plan-columns.ts");
+  const odPlan = data.plans.find((p) => p.id === "opendesign-go");
+  const col = (tierColumns["opendesign-go"] ?? []).find((c) => c.key === "yearlyStandard");
+  assertBool("套餐表存在「年付（标准）」列", !!col && col.label.includes("年付"), col?.label ?? "缺失");
+  // 断言校验的是页面真正渲染的那份定义：逐档走 renderPlanCell
+  const rendered = odPlan.tiers.map((t) => renderPlanCell(odPlan, "yearlyStandard", t.yearlyStandard));
+  const values = odPlan.tiers.map((t) => t.yearlyStandard);
+  const ALLOWED = [84, 168, 840, 1680];
+  const PROMO = [720, 1200];
+  assertBool("年价列取值集合 ⊆ {84,168,840,1680}", values.every((v) => ALLOWED.includes(v)), `实际 ${values.join("/")} · 渲染 ${rendered.join(" ")}`);
+  assertBool("年价列不得出现 promo 首年价（720/1200 等）", !values.some((v) => PROMO.includes(v)), values.join("/"));
+  // 表里只有这一列年价：promo 首年价字段（yearlyFirstYear）不得被任何列引用
+  const referencedKeys = (tierColumns["opendesign-go"] ?? []).map((c) => c.key);
+  assertBool("promo 首年价字段（yearlyFirstYear）不被任何列引用", !referencedKeys.includes("yearlyFirstYear"), referencedKeys.join(","));
+  // 三条年付代价必须同屏（脚注）
+  const note = odPlan.yearlyFootnote ?? "";
+  assertBool("年付三条代价同屏（一次性扣全年/不退款/次年原价/额度不结转）",
+    note.includes("一次性扣全年") && note.includes("不支持退款") && note.includes("次年恢复标准原价") && note.includes("不结转"), note);
+  // 年价不参与任何 lane / 排名
+  const lanesAll = computeLanes(data, preset1B, defaultToggles);
+  const fees = lanesAll.filter((l) => l.segments.fixedFeeUsd > 0).map((l) => l.segments.fixedFeeUsd);
+  assertBool("年价不进 lane：任何 lane 固定月费都不等于年价", !fees.some((f) => ALLOWED.includes(f)), fees.filter((f) => ALLOWED.includes(f)).join(","));
+  assertBool("年价不进计算器：lane 明细不出现年价数字", !lanesAll.some((l) => [...l.notes, ...l.assumptions, ...l.warnings].some((n) => /\$\s*(84|168|840|1,?680)\s*\/\s*年/.test(n))));
+}
+
 console.log(`\n=== ${pass} pass / ${fail} fail ===`);
 if (fail > 0) {
   console.log("失败项:");

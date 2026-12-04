@@ -568,8 +568,9 @@ async function fetchOpenKodo() {
 // 定价页在活动期由 JS 把 <template id="bf-pricing-content"> 换进定价区；解析器同时兼容两种 DOM：
 // 优先解析常规卡片（data-tier + data-regular-price + data-total-credits + concurrency-count），找不到时回退到 template 内卡片。
 const OD_TIERS = ["go", "plus", "pro", "max"];
-// DATA-SPEC §13（2026-12-04 黑五活动期核价）记录的年付首年价：Go/Plus 7 折、Pro 6 折、Max 5 折
-const OD_YEARLY_SPEC = { go: 84, plus: 168, pro: 720, max: 1200 };
+// DATA-SPEC §13（2026-12-04 更新为两套口径）：常规版四档统一 7 折；黑五活动期 Pro 6 折 / Max 5 折
+const OD_YEARLY_SPEC_REGULAR = { go: 84, plus: 168, pro: 840, max: 1680 };
+const OD_YEARLY_SPEC_CAMPAIGN = { go: 84, plus: 168, pro: 720, max: 1200 };
 
 function parseDpuCells(chunk) {
   const vals = [...chunk.matchAll(/data-usage-value="([a-z]+)"[^>]*>\s*([^<]*)/g)].map((m) => [m[1], m[2].trim()]);
@@ -589,7 +590,7 @@ function parseOpenDesignPricing(html) {
   const regular = hasTemplate ? html.slice(0, tplStart) : html;
   const template = hasTemplate ? html.slice(tplStart, tplEnd) : "";
 
-  const parseCards = (src) => {
+  const parseCards = (src, isRegular) => {
     const out = {};
     for (const tier of OD_TIERS) {
       const m = src.match(new RegExp(`<article[^>]*data-tier="${tier}"[\\s\\S]*?</article>`));
@@ -609,6 +610,8 @@ function parseOpenDesignPricing(html) {
         monthlyFee: Number(regularPrice),
         introMonthlyFee: introPrice ? Number(introPrice) : null,
         yearlyFirstYear: yearlyFirst ? Number(yearlyFirst.replace(/,/g, "")) : null,
+        // 标准年价（常规 7 折口径）**只从常规版 DOM 取**——黑五 template 里的首年价是活动期 promo，绝不能进年价列
+        yearlyStandard: isRegular && yearlyFirst ? Number(yearlyFirst.replace(/,/g, "")) : null,
         totalCreditsUsd: Number(totalCredits),
         codingCreditsUsd: coding ? Number(coding.replace(/,/g, "")) : null,
         flagshipCreditsUsd: flagship ? Number(flagship.replace(/,/g, "")) : null,
@@ -619,9 +622,9 @@ function parseOpenDesignPricing(html) {
   };
 
   let variant = "regular";
-  let cards = parseCards(regular);
+  let cards = parseCards(regular, true);
   if (Object.keys(cards).length < OD_TIERS.length && template) {
-    const tplCards = parseCards(template);
+    const tplCards = parseCards(template, false);
     if (Object.keys(tplCards).length > Object.keys(cards).length) { cards = tplCards; variant = "bf-template"; }
   }
   if (Object.keys(cards).length < OD_TIERS.length) {
@@ -659,10 +662,13 @@ async function fetchOpenDesign() {
     const { cards, modelCaps, campaign, variant } = parseOpenDesignPricing(html);
     planLive = { cards, modelCaps, campaign, variant, fetchedAt: now, sourceUrl: "https://open-design.ai/zh/pricing/" };
     if (variant === "bf-template") warn("opendesign 定价页常规卡片缺失，已回退解析黑五 template DOM（并发数等字段沿用人工核实值）");
-    for (const [tier, specYearly] of Object.entries(OD_YEARLY_SPEC)) {
+    for (const tier of OD_TIERS) {
       const liveYearly = cards[tier]?.yearlyFirstYear;
-      if (liveYearly != null && liveYearly !== specYearly) {
-        warn(`opendesign ${tier} 年付首年价实时值 $${liveYearly}/年 与 DATA-SPEC §13 的 $${specYearly}/年 不一致——§13 记录的是黑五活动期折扣（Go/Plus 7 折、Pro 6 折、Max 5 折），常规版页面为统一 7 折；该字段仅作 promo 备注，不参与任何 lane 与断言（以实时值为准，请人工复核）`);
+      if (liveYearly == null) continue;
+      const regular = OD_YEARLY_SPEC_REGULAR[tier];
+      const campaign = OD_YEARLY_SPEC_CAMPAIGN[tier];
+      if (liveYearly !== regular && liveYearly !== campaign) {
+        warn(`opendesign ${tier} 年付首年价实时值 $${liveYearly}/年 与 DATA-SPEC §13 的常规口径 $${regular}/年（及黑五活动期口径 $${campaign}/年）均不一致——该字段仅作 promo 备注，不参与任何 lane、断言与套餐表年价列（以实时值为准，请人工复核）`);
       }
     }
     if (campaign.hasTemplate && campaign.bfActive) {
@@ -768,6 +774,8 @@ export function applyOpenDesignLive(plan, live) {
     const c = live.cards?.[tier.id];
     // 促销字段：无条件覆盖（含 null）——源没给就是没有
     for (const f of OPENDESIGN_PROMO_FIELDS) tier[f] = c?.[f] ?? null;
+    // 标准年价（常规 7 折）：只接受常规版解析值；源未提供时保留 seed 的常规口径（标准价、非 promo）
+    if (c?.yearlyStandard != null) tier.yearlyStandard = c.yearlyStandard;
     if (!c) continue;
     tier.monthlyFee = c.monthlyFee;
     tier.totalCreditsUsd = c.totalCreditsUsd;

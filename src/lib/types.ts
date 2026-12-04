@@ -107,6 +107,8 @@ export interface Plan {
   modelCapsUsd?: Record<string, Record<string, number>>;
   sourceUrl?: string;
   fetchedAt?: string;
+  /** 年付列的同屏代价说明（仅展示，不参与任何计算） */
+  yearlyFootnote?: string;
   /** OpenKodo：Eco 相对 1017 的每请求套餐积分消耗倍率（由官网估算器示例反推） */
   ecoCreditMultiplier?: number;
 }

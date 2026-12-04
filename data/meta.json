@@ -1,8 +1,6 @@
 {
-  "generatedAt": "2026-12-04T05:39:14.555Z",
+  "generatedAt": "2026-12-04T05:44:14.037Z",
   "warnings": [
-    "opendesign max 年付首年价实时值 $1680/年 与 DATA-SPEC §13 的 $1200/年 不一致——§13 记录的是黑五活动期折扣（Go/Plus 7 折、Pro 6 折、Max 5 折），常规版页面为统一 7 折；该字段仅作 promo 备注，不参与任何 lane 与断言（以实时值为准，请人工复核）",
-    "opendesign pro 年付首年价实时值 $840/年 与 DATA-SPEC §13 的 $720/年 不一致——§13 记录的是黑五活动期折扣（Go/Plus 7 折、Pro 6 折、Max 5 折），常规版页面为统一 7 折；该字段仅作 promo 备注，不参与任何 lane 与断言（以实时值为准，请人工复核）",
     "crowllm pricing 未找到 deepseek-v4.1-flash-1017:free"
   ],
   "rowsCount": 22,

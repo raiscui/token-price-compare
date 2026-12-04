@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T05:44:14.037Z",
+  "generatedAt": "2026-12-04T05:47:14.752Z",
   "cnyPerUsd": 7.3,
   "cnySourceNote": "DATA-SPEC.md 约定汇率，仅用于人民币渠道换算对比",
   "providers": [
@@ -493,7 +493,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://go.open-design.ai/zh/models/deepseek-v4-1-flash-eco/",
-      "fetchedAt": "2026-12-04T05:44:00.339Z"
+      "fetchedAt": "2026-12-04T05:47:01.176Z"
     },
     {
       "rowId": "opendesign-flash-offpeak",
@@ -519,7 +519,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://go.open-design.ai/zh/models/deepseek-v4-1-flash/",
-      "fetchedAt": "2026-12-04T05:44:00.339Z"
+      "fetchedAt": "2026-12-04T05:47:01.176Z"
     },
     {
       "rowId": "opendesign-flash-peak",
@@ -551,7 +551,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://go.open-design.ai/zh/models/deepseek-v4-1-flash/",
-      "fetchedAt": "2026-12-04T05:44:00.339Z"
+      "fetchedAt": "2026-12-04T05:47:01.176Z"
     },
     {
       "rowId": "deeprelay",
@@ -1374,7 +1374,7 @@
           "window5hFlashUsd": null
         }
       ],
-      "tiersNote": "月付首月 8 折（活动期），次月起原价；年付首年 Go/Plus 7 折、Pro 6 折、Max 5 折，次年恢复标准原价。首月折扣只作 promo 备注，不进常态价。⚠️ 年付首年价：实时页面常规版四档统一 7 折（$84/$168/$840/$1,680），DATA-SPEC §13 记录的 Pro 6 折 $720 / Max 5 折 $1,200 是黑五活动期价——该字段仅作 promo 备注，不参与 lane 与断言。7 天窗：Go/Plus 分模型公布（Eco/Flash），Pro/Max 只公布单一额度",
+      "tiersNote": "月付首月 8 折（常规卡片折扣，非活动专属），次月起原价；年付常规口径四档统一 7 折；黑五活动期 Pro 6 折 / Max 5 折，次年恢复标准原价。首月折扣只作 promo 备注，不进常态价。⚠️ 年付首年价：实时页面常规版四档统一 7 折（$84/$168/$840/$1,680），DATA-SPEC §13 记录的 Pro 6 折 $720 / Max 5 折 $1,200 是黑五活动期价——该字段仅作 promo 备注，不参与 lane 与断言。7 天窗：Go/Plus 分模型公布（Eco/Flash），Pro/Max 只公布单一额度",
       "yearlyFootnote": "年付一次性扣全年、不支持退款、次年恢复标准原价；额度按月发放不结转。表中「年付（标准）」为常规 7 折口径，不含黑五活动期首年价。",
       "modelCapsUsd": {
         "flash": {
@@ -1416,7 +1416,7 @@
         "campaignWindow": "页面实时声明活动期：2026-11-21T18:00:00+08:00 至 2026-12-05T00:00:00+08:00（data-campaign-start-at/end-at）；活动权益不建模为免费容量"
       },
       "sourceUrl": "https://open-design.ai/zh/pricing/",
-      "fetchedAt": "2026-12-04T05:44:00.339Z",
+      "fetchedAt": "2026-12-04T05:47:01.176Z",
       "tiersSource": "html-live"
     }
   ],

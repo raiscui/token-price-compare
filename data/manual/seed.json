@@ -898,7 +898,9 @@
     ],
     "nonStandardWarnings": [
       "OpenGateway max_output 仅 64K（官方 384K）",
-      "CrowLLM 折扣渠道延迟高（avg latency 18.6s、TTFT 10.5s）成功率 ~94%；`:free` 成功率 3.8% 基本不可用",
+      "CrowLLM 折扣渠道延迟高（2026-12-04 实测：avg latency 16.1s、TTFT 8.9s、成功率 97.49%）；`:free` 成功率 3.8% 基本不可用",
+      "⚠️ CrowLLM 折扣渠道价格结构不稳定：2026-12-04 上游 completion_ratio 单日 4→60（输出价 $0.006→$0.09/M，15 倍跳变）——价格随时可能重置；订阅/预算规划不要以此为基准",
+      "CrowLLM 折扣渠道价格远低于成本线：输入 $0.0015/M = 官方 $0.30/M 的 1/200；权重真实性未经第三方核验",
       "UncensoredLabs fast 价格低于成本线（约官方 1/10），权重真实性未经第三方核验（标注 original weights）",
       "deeprelay 是唯一三源权重核验（matched 3 independent deployments）",
       "Experiential 目录价含路由瀑布：低价 reka 路 76.9 tok/s 明显慢于主路 260 tok/s",

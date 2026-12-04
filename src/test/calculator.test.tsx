@@ -66,7 +66,7 @@ test("waterfall plans render and react to usage input", async () => {
 test("OpenKodo and OpenDesign flat lanes render with their caveats", () => {
   render(<Calculator />);
   const text = document.body.textContent ?? "";
-  // 12 条新 lane 全部出现在平铺列表
+  // 16 条新 lane 全部出现在平铺列表（OpenDesign 套餐拆成 Eco / Flash 各 4 条）
   for (const label of [
     "OpenKodo 钱包 PAYG 1017",
     "OpenKodo 钱包 PAYG Eco",
@@ -76,10 +76,14 @@ test("OpenKodo and OpenDesign flat lanes render with their caveats", () => {
     "OpenDesign Flash 钱包 · 高峰",
     "OpenDesign Flash 钱包 · 闲时",
     "OpenDesign Eco 钱包",
-    "OpenDesign Go $10/月",
-    "OpenDesign Go Plus $20/月",
-    "OpenDesign Go Pro $100/月",
-    "OpenDesign Go Max $200/月",
+    "OpenDesign Go $10/月 · Eco",
+    "OpenDesign Go $10/月 · Flash",
+    "OpenDesign Go Plus $20/月 · Eco",
+    "OpenDesign Go Plus $20/月 · Flash",
+    "OpenDesign Go Pro $100/月 · Eco",
+    "OpenDesign Go Pro $100/月 · Flash",
+    "OpenDesign Go Max $200/月 · Eco",
+    "OpenDesign Go Max $200/月 · Flash",
   ]) {
     expect(text, `${label} 未出现在平铺列表`).toContain(label);
   }

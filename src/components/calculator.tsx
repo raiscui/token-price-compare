@@ -123,6 +123,9 @@ function shortLaneName(label: string): string {
     .replace(/百炼 Token Plan/, "百炼 TP")
     .replace(/Experiential/, "Exp")
     .replace(/OpenGateway/, "OGW")
+    .replace(/OpenDesign/, "OD")
+    .replace(/OpenKodo/, "OK")
+    .replace(/ \$[\d.]+\/月/, "")
     .replace(/ 超额$/, "");
 }
 

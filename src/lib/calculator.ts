@@ -633,44 +633,59 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
     const unitCatalog = totalTokensM > 0 ? catalogCost / totalTokensM : 0;
     const unitFlash = totalTokensM > 0 ? flashCost / totalTokensM : 0;
     const caps = plan.modelCapsUsd ?? {};
+    // 同一套餐的 Eco / Flash 是同一份订阅（共享月费与旗舰额度）→ family 同为 opendesign-go，瀑布里互斥
+    const VARIANTS = [
+      {
+        key: "eco" as const, label: "Eco", multiplier: "0.27×", capKey: "eco", rates: catalog, unit: unitCatalog,
+        overflowNote: "溢出按 Eco 钱包价计（= 官方目录价，零折扣）——这是全场最贵的 DeepSeek 钱包价",
+      },
+      {
+        key: "flash" as const, label: "Flash", multiplier: "0.5×", capKey: "flash", rates: flashRates, unit: unitFlash,
+        overflowNote: `溢出按 Flash 钱包高峰价计（目录价的 ${unitCatalog > 0 ? Math.round((unitFlash / unitCatalog) * 100) : "?"}%）`,
+      },
+    ];
     for (const tier of plan.tiers) {
       const fee = tier.monthlyFee as number;
-      const ecoCap = (caps.eco?.[tier.id] as number | undefined) ?? (tier.codingCreditsUsd as number);
-      const flashCap = caps.flash?.[tier.id] as number | undefined;
       const flagship = (tier.flagshipCreditsUsd as number | undefined) ?? 0;
-      const usableUsd = ecoCap + flagship;
-      const capOnlyM = unitCatalog > 0 ? r2(ecoCap / unitCatalog) : null;
-      const capFullM = unitCatalog > 0 ? r2(usableUsd / unitCatalog) : null;
-      const overflow = capFullM == null ? 0 : r4(Math.max(0, totalTokensM - capFullM) * unitFlash);
-      const total = r4(fee + overflow);
-      const coverage = catalogCost > 0 ? r2((ecoCap / catalogCost) * 100) : null;
-      lanes.push(lane({
-        laneId: `opendesign-${tier.id}`, laneLabel: `OpenDesign ${tier.name} $${fmtFee(fee)}/月（Eco 口径）`, providerId: "opendesign",
-        family: "opendesign-go", kind: "subscription",
-        monthlyUSD: total, nativeCurrency: "USD", nativeCost: total,
-        breakdown: { subscriptionFee: fee, includedUsage: Math.min(usableUsd, catalogCost), paygCost: 0, excessCost: overflow },
-        notes: [
-          `Eco 每月使用额度上限 $${ecoCap}（官方目录价价值口径）≈ ${capOnlyM?.toLocaleString() ?? "∞"}M tokens；Coding 用尽后续扣旗舰额度 $${flagship} → 合计 $${usableUsd} ≈ ${capFullM?.toLocaleString() ?? "∞"}M tokens`,
-          `你的用量目录价价值 $${catalogCost}：Eco 上限覆盖 ${coverage ?? "—"}%`,
-          flashCap != null ? `Flash 上限仅 $${flashCap}（0.5× 倍率）——只有 Eco（0.27×）能吃满整池 Coding 额度` : "",
-          `抵扣顺序：Coding → 旗舰额度（Go 无旗舰额度）；全用尽则停，除非开自动充值 → 溢出本站按 Flash 钱包高峰价计（目录价的 ${unitCatalog > 0 ? Math.round((unitFlash / unitCatalog) * 100) : "?"}%）`,
-          `并发 ${tier.concurrency}（工作空间共享）；Coding 额度 7 天滚动${tier.window5hUsd != null ? ` + Go 5h 窗（Eco $${tier.window5hUsd} / Flash $${tier.window5hFlashUsd}）` : "（本档无 5h 窗）"}；未用完不结转`,
-          "促销权益（黑五首月 8 折、Pro/Max 7×24 小时 DeepSeek 无限用）不建模为免费容量，仅作 promo 备注",
-        ].filter(Boolean),
-        assumptions: [
-          "容量换算：免费容量（USD 额度）÷ 你用量结构下的官方目录价单位成本（输入/输出/缓存比例折算）",
-          "旗舰额度续扣是否受每模型月度上限约束未确认——本站按可续扣计（与 DATA-SPEC §13 的 Go Pro ≈$728 口径一致）",
-          "7 天滚动窗未建模（均匀用量成立，集中突发会撞窗）",
-        ],
-        warnings: [
-          "⚠️ 帮助中心原文：「套餐附带的免费用量和客户端限时活动默认在 OpenDesign 客户端内生效；如需用于 MCP、CLI 或 Cloud API，请先查看对应活动的适用范围说明。」→ 促销权益默认仅客户端",
-          "闲时起止时段页面未公布；是否限制自动化批量用途未核实（只加备注，不做硬出局）",
-          "model-credits 页「首充赠 50% 最高 $1,500」与定价页口径不一致——以结账页为准",
-        ],
-        capacityRangeM: capOnlyM != null && capFullM != null ? [capOnlyM, capFullM] : undefined,
-        modelCapUsd: ecoCap,
-        segments: { fixedFeeUsd: fee, seg0CapacityM: capFullM, overflowNativeRate: unitFlash, paygRate: unitFlash, hasOverflow: true },
-      }));
+      for (const v of VARIANTS) {
+        const cap = (caps[v.capKey]?.[tier.id] as number | undefined) ?? (tier.codingCreditsUsd as number);
+        const otherCap = caps[v.key === "eco" ? "flash" : "eco"]?.[tier.id] as number | undefined;
+        const usableUsd = cap + flagship;
+        const capOnlyM = unitCatalog > 0 ? r2(cap / unitCatalog) : null;
+        const capFullM = unitCatalog > 0 ? r2(usableUsd / unitCatalog) : null;
+        const overflow = capFullM == null ? 0 : r4(Math.max(0, totalTokensM - capFullM) * v.unit);
+        const total = r4(fee + overflow);
+        const coverage = catalogCost > 0 ? r2((cap / catalogCost) * 100) : null;
+        lanes.push(lane({
+          laneId: `opendesign-${tier.id}-${v.key}`,
+          laneLabel: `OpenDesign ${tier.name} $${fmtFee(fee)}/月 · ${v.label}`,
+          providerId: "opendesign",
+          family: "opendesign-go", kind: "subscription",
+          monthlyUSD: total, nativeCurrency: "USD", nativeCost: total,
+          breakdown: { subscriptionFee: fee, includedUsage: Math.min(usableUsd, catalogCost), paygCost: 0, excessCost: overflow },
+          notes: [
+            `${v.label} 每月使用额度上限 $${cap}（倍率 ${v.multiplier}，官方目录价价值口径）≈ ${capOnlyM?.toLocaleString() ?? "∞"}M tokens；Coding 用尽后续扣旗舰额度 $${flagship} → 合计 $${usableUsd} ≈ ${capFullM?.toLocaleString() ?? "∞"}M tokens`,
+            `你的用量目录价价值 $${catalogCost}：${v.label} 上限覆盖 ${coverage ?? "—"}%`,
+            otherCap != null ? `同档另一变体上限 $${otherCap}（${v.key === "eco" ? "Flash 0.5×，只有 Eco 能吃满整池" : "Eco 0.27×，免费容量更大但溢出钱包价零折扣"}）——两条 lane 是同一份订阅，瀑布里互斥` : "",
+            `抵扣顺序：Coding → 旗舰额度（Go 无旗舰额度）；全用尽则停，除非开自动充值 → ${v.overflowNote}`,
+            `并发 ${tier.concurrency}（工作空间共享）；Coding 额度 7 天滚动${tier.window5hUsd != null ? ` + Go 5h 窗（Eco $${tier.window5hUsd} / Flash $${tier.window5hFlashUsd}）` : "（本档无 5h 窗）"}；未用完不结转`,
+            "促销权益（黑五首月 8 折、Pro/Max 7×24 小时 DeepSeek 无限用）不建模为免费容量，仅作 promo 备注",
+          ].filter(Boolean),
+          assumptions: [
+            "容量换算：免费容量（USD 额度）÷ 你用量结构下的官方目录价单位成本（输入/输出/缓存比例折算）",
+            "旗舰额度续扣是否受每模型月度上限约束未确认——本站按可续扣计（保守下界 = 仅 Coding 上限，见容量区间）",
+            "7 天滚动窗未建模（均匀用量成立，集中突发会撞窗）",
+          ],
+          warnings: [
+            "⚠️ 帮助中心原文：「套餐附带的免费用量和客户端限时活动默认在 OpenDesign 客户端内生效；如需用于 MCP、CLI 或 Cloud API，请先查看对应活动的适用范围说明。」→ 促销权益默认仅客户端",
+            "闲时起止时段页面未公布；是否限制自动化批量用途未核实（只加备注，不做硬出局）",
+            "model-credits 页「首充赠 50% 最高 $1,500」与定价页口径不一致——以结账页为准",
+          ],
+          capacityRangeM: capOnlyM != null && capFullM != null ? [capOnlyM, capFullM] : undefined,
+          modelCapUsd: cap,
+          segments: { fixedFeeUsd: fee, seg0CapacityM: capFullM, overflowNativeRate: v.unit, paygRate: v.unit, hasOverflow: true },
+        }));
+      }
     }
   }
 
@@ -773,6 +788,8 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
     const row = rowById(data, "crowllm-discount");
     const baseCost = constantCost(input, row.pricing as RateSet & { kind: string });
     const effRate = totalTokensM > 0 ? (baseCost * effMult) / totalTokensM : 0;
+    // 价格结构不稳定 / 成本线警告随 row 走（由 fetcher 按实时比率生成，避免两处文案漂移）
+    const rowRiskWarnings = (row.warnings ?? []).filter((w) => w.includes("价格结构不稳定") || w.includes("成本线"));
     lanes.push(lane({
       laneId: "crowllm-payg", laneLabel: "CrowLLM 折扣渠道 PAYG", providerId: "crowllm",
       family: "crowllm", kind: "payg",
@@ -783,7 +800,7 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
         "付费模型挂 pro group——纯免费账号调不了，需任意订阅作准入",
       ],
       assumptions: t.crowllmBonus ? [`充值 +100% 加赠生效（至 ${data.crowllmPromo.endsAtHuman}），成本按半价`] : [],
-      warnings: ["延迟高成功率低，大批量需重试预算"],
+      warnings: ["延迟高成功率低，大批量需重试预算", ...rowRiskWarnings],
       blocked: true,
       segments: { fixedFeeUsd: 0, seg0CapacityM: null, overflowNativeRate: null, paygRate: effRate, hasOverflow: true },
     }));
@@ -805,7 +822,7 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
           `${row.perf?.tps ?? "?"} tok/s，成功率 ~${row.perf?.successRate ?? "?"}%`,
         ],
         assumptions: ["credit 视为等价现金；超出 credit 按折扣价续充"],
-        warnings: ["延迟高成功率低（~94%），在线场景不适用"],
+        warnings: ["延迟高成功率低（~94%），在线场景不适用", ...rowRiskWarnings],
         segments: {
           fixedFeeUsd: fee,
           seg0CapacityM: effRate > 0 ? r2(credits / effRate) : null, // credit 覆盖量（边际 0）
@@ -901,6 +918,10 @@ export function computePlans(
   // —— 组合评估器：给定激活的"付费段"集合（订阅 + 折扣包），瀑布分配求总成本 ——
   // 付费段 = 任何带固定费的 lane：subscription（免费额度段）与 discounted-payg（纯低价段）
   function evaluate(active: LaneResult[]): PlanOption {
+    // 防御：同一 family（同一家套餐）的多个 lane 是同一份订阅，不可能同时激活——只保留第一个
+    const seenFamily = new Set<string>();
+    const dedupedActive = active.filter((l) => (seenFamily.has(l.family) ? false : (seenFamily.add(l.family), true)));
+    active = dedupedActive;
     // 基线 PAYG 段：只有无固定费的纯 PAYG（参照行不参与）
     const openPayg = paygLanes.filter((l) => l.kind === "payg" && l.segments.fixedFeeUsd === 0);
 

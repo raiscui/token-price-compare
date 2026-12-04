@@ -62,6 +62,20 @@ data/providers.json  ← 运行时唯一数据源（UI 全部从这里读）
 - `.github/workflows/update-data.yml`：每日 UTC 03:00 + 手动触发，跑 fetch 脚本，有 diff 自动 commit → 级联触发部署。
 - 数据溯源快照在 `data/evidence/`（2026-12-03 实时抓取的原始 JSON/HTML）与 `docs/DATA-SPEC.md`（人工核实规格全文）。
 
+### 定向刷新：`--only=<sources>`
+
+```bash
+node scripts/fetch-providers.mjs                        # 全量刷新（日报用这个）
+node scripts/fetch-providers.mjs --only=openkodo,opendesign   # 只刷新指定源
+node scripts/fetch-providers.mjs --offline --offline-ok      # 不抓取，只重生成（CI 校验用）
+```
+
+可用源 id：`opengateway` `crowllm` `deeprelay` `uncensoredlabs` `experiential` `opencode` `openkodo` `opendesign`。
+
+**为什么需要它**：日报全量刷新会把所有上游的最新价格一起带进来。如果某次改动只针对个别平台，全量刷新会把**无关的上游漂移**混进同一个 commit——2026-12-04 就发生过：CrowLLM 折扣渠道 `completion_ratio` 单日 4→60（输出价 $0.006→$0.09/M，15 倍跳变），把只针对 OpenKodo/OpenDesign 的改动污染成「价格结构变更 + 断言失效」。`--only` 让某次改动只碰它该碰的源，其余源沿用 `data/providers.json` 既有数据（含套餐对象与历史告警），从而把 diff 隔离在本次需求范围内。
+
+**约定**：日报（`update-data.yml`）**不带参数、全量刷新**；人工改动单平台时用 `--only` 隔离；部署流水线里的 `--offline` 校验步骤不抓取任何源，因此对既有数据幂等。
+
 ## 口径提醒
 
 - 价格单位 **USD / 百万 tokens**；人民币渠道按 7.3 折算对比并展示人民币原价。

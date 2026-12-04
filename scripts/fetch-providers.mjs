@@ -203,7 +203,7 @@ async function fetchCrowllm() {
     for (const m of perf?.data?.models ?? []) perfByModel[m.model_name] = m;
 
     const wanted = [
-      { name: "deepseek-ai/deepseek-v4.1-flash-1017", rowId: "crowllm-discount", variant: "折扣渠道", warn: "延迟高（avg latency ~18.6s、TTFT ~10.5s）成功率 ~94%" },
+      { name: "deepseek-ai/deepseek-v4.1-flash-1017", rowId: "crowllm-discount", variant: "折扣渠道", warn: null, unstable: true },
       { name: "deepseek-v4.1-flash-1017", rowId: "crowllm-near-official", variant: "近官方渠道", warn: null },
       { name: "deepseek-v4.1-flash-1017:free", rowId: "crowllm-free", variant: ":free 免费版", warn: "成功率 ~3.8%，基本不可用" },
     ];
@@ -212,6 +212,18 @@ async function fetchCrowllm() {
       if (!r) { warn(`crowllm pricing 未找到 ${w.name}`); continue; }
       const price = quotaToUsdPerMillion(r.model_ratio, r.completion_ratio, r.cache_ratio);
       const pm = perfByModel[w.name];
+      const rowWarnings = [];
+      if (w.unstable) {
+        // 2026-12-04 实时核价：completion_ratio 单日 4→60（输出价 $0.006→$0.09/M，15 倍跳变）
+        const costLineMultiple = price.input > 0 ? Math.round(0.3 / price.input) : null;
+        rowWarnings.push(
+          `延迟高（avg latency ~${pm?.avg_latency_ms ? round6(pm.avg_latency_ms / 1000) : "?"}s、TTFT ~${pm?.avg_ttft_ms ? round6(pm.avg_ttft_ms / 1000) : "?"}s）成功率 ~${pm?.success_rate ?? "?"}%`,
+          "⚠️ 价格结构不稳定：2026-12-04 上游 completion_ratio 单日 4→60（输出价 $0.006→$0.09/M，15 倍跳变）——价格随时可能重置；订阅/预算规划不要以此为基准",
+          `价格远低于成本线：输入 $${price.input}/M = 官方 $0.30/M 的 1/${costLineMultiple ?? "?"}；权重真实性未经第三方核验`,
+        );
+      } else if (w.warn) {
+        rowWarnings.push(w.warn);
+      }
       rows.push({
         rowId: w.rowId,
         providerId: "crowllm",
@@ -229,7 +241,7 @@ async function fetchCrowllm() {
           measuredAt: new Date().toISOString().slice(0, 10),
         } : null,
         notes: [],
-        warnings: w.warn ? [w.warn] : [],
+        warnings: rowWarnings,
         source: "api",
         sourceUrl: "https://crowllm.com/api/pricing",
         fetchedAt: new Date().toISOString(),
@@ -932,7 +944,7 @@ function fallbackRows() {
   return {
     "opengateway-eco": mk({ rowId: "opengateway-eco", providerId: "opengateway", modelName: "deepseek/deepseek-v4.1-flash-eco", variant: "Eco", currency: "USD", pricing: { kind: "constant", input: 0.030, cachedInput: 0.0006, output: 0.120 }, ecoDoubled: { input: 0.060, cachedInput: 0.0012, output: 0.240 }, pricingNote: "−90% 常时促销；>256K 总输入翻倍", maxOutput: 65536, contextWindow: 1000000, perf: null, perfNote: "吞吐/TTFT 未公开", notes: [], warnings: ["max_output 仅 64K（官方 384K）"], source: "manual-fallback", sourceUrl: "https://apis.opengateway.ai/v1/models" }),
     "opengateway-ultrafast": mk({ rowId: "opengateway-ultrafast", providerId: "opengateway", modelName: "deepseek/deepseek-v4.1-flash-ultrafast", variant: "UltraFast", currency: "USD", pricing: { kind: "time-window", note: "KST 分时段", schedule: { off70: { input: 0.09, cachedInput: 0.0018, output: 0.36 }, disc30: { input: 0.21, cachedInput: 0.0042, output: 0.84 }, disc50: { input: 0.15, cachedInput: 0.003, output: 0.60 } } }, maxOutput: 65536, perf: null, perfNote: "吞吐/TTFT 未公开", notes: [], warnings: ["max_output 仅 64K（官方 384K）"], source: "manual-fallback", sourceUrl: "https://apis.opengateway.ai/v1/models" }),
-    "crowllm-discount": mk({ rowId: "crowllm-discount", providerId: "crowllm", modelName: "deepseek-ai/deepseek-v4.1-flash-1017", variant: "折扣渠道", currency: "USD", pricing: { kind: "constant", input: 0.0225, cachedInput: 0.00045, output: 0.090 }, perf: { tps: 128.9, ttftSec: 10.4, successRate: 94.09, latencySec: 18.4 }, notes: [], warnings: ["延迟高成功率低"], source: "manual-fallback", sourceUrl: "https://crowllm.com/api/pricing" }),
+    "crowllm-discount": mk({ rowId: "crowllm-discount", providerId: "crowllm", modelName: "deepseek-ai/deepseek-v4.1-flash-1017", variant: "折扣渠道", currency: "USD", pricing: { kind: "constant", input: 0.0015, cachedInput: 0.0003, output: 0.09 }, perf: { tps: 71.66, ttftSec: 8.895, successRate: 97.49, latencySec: 16.1 }, notes: [], warnings: ["延迟高（avg latency ~16.1s、TTFT ~8.9s）成功率 ~97.49%", "⚠️ 价格结构不稳定：2026-12-04 上游 completion_ratio 单日 4→60（输出价 $0.006→$0.09/M，15 倍跳变）——价格随时可能重置；订阅/预算规划不要以此为基准", "价格远低于成本线：输入 $0.0015/M = 官方 $0.30/M 的 1/200；权重真实性未经第三方核验"], source: "manual-fallback", sourceUrl: "https://crowllm.com/api/pricing" }),
     "crowllm-near-official": mk({ rowId: "crowllm-near-official", providerId: "crowllm", modelName: "deepseek-v4.1-flash-1017", variant: "近官方渠道", currency: "USD", pricing: { kind: "constant", input: 0.075, cachedInput: 0.0015, output: 0.300 }, perf: { tps: 102.7, ttftSec: null, successRate: 96, latencySec: 11.5 }, notes: [], warnings: [], source: "manual-fallback", sourceUrl: "https://crowllm.com/api/pricing" }),
     "crowllm-free": mk({ rowId: "crowllm-free", providerId: "crowllm", modelName: "deepseek-v4.1-flash-1017:free", variant: ":free 免费版", currency: "USD", pricing: { kind: "constant", input: 0, cachedInput: 0, output: 0 }, perf: { tps: 31.6, ttftSec: null, successRate: 3.76, latencySec: 30.3 }, notes: [], warnings: ["成功率 3.8% 基本不可用"], source: "manual-fallback", sourceUrl: "https://crowllm.com/api/pricing" }),
     "deeprelay": mk({ rowId: "deeprelay", providerId: "deeprelay", modelName: "deeprelay/deepseek-v4.1-flash", variant: "PAYG 标准", currency: "USD", pricing: { kind: "time-window", note: "峰值 = UTC 01:00-04:00 + 06:00-10:00 工作日", buckets: { workdayDay: { input: 0.12, cachedInput: 0.0024, output: 0.48 }, workdayNight: { input: 0.06, cachedInput: 0.0012, output: 0.24 }, weekend: { input: 0.06, cachedInput: 0.0012, output: 0.24 } } }, perf: { tps: 226, ttftSec: 2.0, successRate: null, latencySec: null }, notes: ["唯一三源权重核验"], warnings: [], source: "manual-fallback", sourceUrl: "https://deeprelay.ai/models/deeprelay/deepseek-v4.1-flash" }),

@@ -115,8 +115,10 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
   const { plans, baseline } = computePlans(data, preset10B, defaultToggles, null);
   check("10B 基线 $112.73", baseline.totalCostUsd, 112.73, 0.01);
   const best = plans[0];
-  // 2026-12-04 上游漂移：CrowLLM 折扣渠道输出价 $0.006→$0.09/M（缓存 $0.00003→$0.0003），
-  // 原「省 >90%」阈值是按 2026-12-03 价格拍板的，日报自动刷新会持续推动这个值——改为漂移容忍阈值（省 >50%）。
+  // 2026-12-04 上游漂移：CrowLLM 折扣渠道 completion_ratio 单日 4→60（输出价 $0.006→$0.09/M，15 倍跳变），
+  // 缓存同步 $0.00003→$0.0003/M。原「省 >90%」阈值是按 2026-12-03 价格拍板的，日报自动刷新会持续推动这个值——
+  // 改为漂移容忍阈值（省 >50%）。该阈值由 2026-12-04 漂移事件（completion_ratio 4→60）触发，不是放水：
+  // 它只保证「组合仍明显优于纯 PAYG」，不再锁死某个上游绝对价。
   assertBool("10B 组合明显优于纯 PAYG（省 >50%）", best.savingsPct > 50, `${best.title} $${best.totalCostUsd} save ${best.savingsPct}%`);
 }
 
@@ -179,11 +181,12 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
     "experiential-catalog", "experiential-pro", "experiential-max", "experiential-ultra",
     "openkodo-payg-1017", "openkodo-payg-eco", "openkodo-go", "openkodo-pro", "openkodo-max",
     "opendesign-flash-peak", "opendesign-flash-offpeak", "opendesign-eco-wallet",
-    "opendesign-go", "opendesign-plus", "opendesign-pro", "opendesign-max",
+    "opendesign-go-eco", "opendesign-go-flash", "opendesign-plus-eco", "opendesign-plus-flash",
+    "opendesign-pro-eco", "opendesign-pro-flash", "opendesign-max-eco", "opendesign-max-flash",
   ];
   const missing = expected.filter((id) => !ids.includes(id));
   assertBool(`平铺 lane 完整（${expected.length} 条预期）`, missing.length === 0, missing.length ? `缺: ${missing.join(",")}` : `${lanes.length} 条实际`);
-  assertBool("平铺 lane 总数 = 49（37 旧 + 12 新）", lanes.length === 49, `实际 ${lanes.length}`);
+  assertBool("平铺 lane 总数 = 53（37 旧 + 12 新 + 4 OpenDesign Flash 拆分）", lanes.length === 53, `实际 ${lanes.length}`);
   // 无订阅选择器残留：lane 一律以 checkbox 平铺进场（详见 src/test/calculator.test.tsx 的 label 断言）
   // 每个订阅档位独立成行
   assertBool("百炼 4 档独立", ["lite", "essential", "standard", "pro"].every((t) => ids.includes(`bailian-tp-${t}`)));
@@ -220,7 +223,8 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
 
   // CrowLLM 折扣渠道独奏极便宜（批发价 × 缓存主导混合）——断言其独奏远低于官方（不锁死绝对值，因 API 价格浮动）
   const cwPayg = lanesR.find((l) => l.laneId === "crowllm-payg");
-  // 2026-12-04 上游漂移后 CrowLLM 折扣渠道 197B 独奏约为官方的 5.05%（原阈值 <5% 按 12-03 价格拍板）——放宽到 <10%
+  // 2026-12-04 漂移事件（completion_ratio 4→60）后 CrowLLM 折扣渠道 197B 独奏约为官方的 5.05%
+  // （原阈值 <5% 按 12-03 价格拍板）——该阈值由本次漂移事件触发，放宽到 <10%：仍要求「远低于官方」，不锁死绝对价。
   assertBool("197B CrowLLM PAYG 独奏远低于官方（<10%）", cwPayg.monthlyUSD < offR.monthlyUSD * 0.10, `${cwPayg.monthlyUSD} vs ${offR.monthlyUSD}`);
 
   // 百炼/火山/OpenCode/Experiential 订阅 lane 在此量级全部出局或仅作瀑布头部——不会独奏夺冠
@@ -297,24 +301,50 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
   check("197B OpenDesign Eco 钱包全量 ≈ $3,633.60", catalogCost, 3633.6, 0.001);
   check("197B OpenDesign Flash 钱包高峰全量 ≈ $799.39", L("opendesign-flash-peak").monthlyUSD, 799.39, 0.001);
   // Eco 上限覆盖（官方目录价价值口径）
-  check("197B Go Max Eco 上限覆盖 30.5%", (L("opendesign-max").modelCapUsd / catalogCost) * 100, 30.5, 0.01);
-  check("197B Go Pro Eco 上限覆盖 18.2%", (L("opendesign-pro").modelCapUsd / catalogCost) * 100, 18.2, 0.01);
-  check("197B Go Eco 上限覆盖 6.1%", (L("opendesign-go").modelCapUsd / catalogCost) * 100, 6.1, 0.01);
+  check("197B Go Max Eco 上限覆盖 30.5%", (L("opendesign-max-eco").modelCapUsd / catalogCost) * 100, 30.5, 0.01);
+  check("197B Go Pro Eco 上限覆盖 18.2%", (L("opendesign-pro-eco").modelCapUsd / catalogCost) * 100, 18.2, 0.01);
+  check("197B Go Eco 上限覆盖 6.1%", (L("opendesign-go-eco").modelCapUsd / catalogCost) * 100, 6.1, 0.01);
+  // Flash 上限（0.5×）只有 Eco 的一半
+  check("197B Go Max Flash 上限 $600", L("opendesign-max-flash").modelCapUsd, 600, 0.001);
+  check("197B Go Pro Flash 上限 $360", L("opendesign-pro-flash").modelCapUsd, 360, 0.001);
   // 容量换算：额度上限 ÷ 目录价单位成本
   const unitCatalog = catalogCost / (real.monthlyInputM + real.monthlyOutputM);
-  check("197B Go Max 容量（$1,410 ÷ 目录价单位成本）", L("opendesign-max").segments.seg0CapacityM, 1410 / unitCatalog, 0.001);
-  check("197B Go Pro 容量（$780 ÷ 目录价单位成本）", L("opendesign-pro").segments.seg0CapacityM, 780 / unitCatalog, 0.001);
-  // OpenDesign Go Pro 常态月（不含 promo 无限）≈ $728
-  check("197B OpenDesign Go Pro 常态月 ≈ $728", L("opendesign-pro").monthlyUSD, 728, 0.005);
+  check("197B Go Max Eco 容量（$1,410 ÷ 目录价单位成本）", L("opendesign-max-eco").segments.seg0CapacityM, 1410 / unitCatalog, 0.001);
+  check("197B Go Pro Eco 容量（$780 ÷ 目录价单位成本）", L("opendesign-pro-eco").segments.seg0CapacityM, 780 / unitCatalog, 0.001);
+  check("197B Go Pro Flash 容量（$480 ÷ 目录价单位成本）", L("opendesign-pro-flash").segments.seg0CapacityM, 480 / unitCatalog, 0.001);
+  // 两条真实不同的成本曲线：Eco 池大但溢出零折扣；Flash 池小但溢出 78% off
+  const flashPeakCost = L("opendesign-flash-peak").monthlyUSD;
+  const flashRatio = flashPeakCost / catalogCost;
+  check("197B Go Pro · Eco lane（溢出按 Eco 钱包零折扣）", L("opendesign-pro-eco").monthlyUSD, 100 + (catalogCost - 780), 0.001);
+  check("197B Go Pro · Flash lane（溢出按 Flash 钱包高峰）", L("opendesign-pro-flash").monthlyUSD, 100 + (catalogCost - 480) * flashRatio, 0.001);
+  assertBool("197B Eco / Flash 两条 lane 成本曲线不同（Flash 溢出便宜但池小）",
+    L("opendesign-pro-eco").segments.seg0CapacityM > L("opendesign-pro-flash").segments.seg0CapacityM &&
+    L("opendesign-pro-eco").segments.overflowNativeRate > L("opendesign-pro-flash").segments.overflowNativeRate);
+  // spec §13 的 Go Pro ≈$728 = 「Eco 池吃满 $780 + 溢出切 Flash 钱包高峰」的混合策略；
+  // 拆成 Eco/Flash 两条 lane 后它不再是单一 lane，只作跨 lane 备注（不进排名）
+  const mixed = 100 + (catalogCost - 780) * flashRatio;
+  check("197B Go Pro 混合策略备注 ≈ $728（Eco 池 + Flash 钱包溢出，不进排名）", mixed, 728, 0.005);
   // promo 备注断言（不进排名）：首月 8 折 $80 + 7 天无限（7/30 月）+ 剩余 23/30 月用满 $780 → 溢出按 Flash 高峰价
-  const promoOverflow = ((23 / 30) * catalogCost - 780) * (L("opendesign-flash-peak").monthlyUSD / catalogCost);
+  const promoOverflow = ((23 / 30) * catalogCost - 780) * flashRatio;
   check("197B Go Pro 含 7 天无限 promo 备注 ≈ $521（仅备注，不进排名）", 80 + promoOverflow, 521, 0.005);
-  assertBool("promo 价未泄漏进 lane 常态价", Math.abs(L("opendesign-pro").monthlyUSD - (80 + promoOverflow)) > 100);
+  assertBool("promo 价未泄漏进任何 lane 常态价",
+    lanesR.filter((l) => l.family === "opendesign-go").every((l) => Math.abs(l.monthlyUSD - (80 + promoOverflow)) > 100));
   assertBool("OpenDesign 套餐 lane 不含 promo 无限容量（seg0 = $额度÷目录价单位成本）",
     lanesR.filter((l) => l.family === "opendesign-go").every((l) => l.segments.seg0CapacityM != null && l.segments.seg0CapacityM <= 1410 / unitCatalog + 0.01));
+  // 同一套餐的 Eco / Flash 是同一份订阅 → 瀑布里同家族互斥
+  const odLanes = lanesR.filter((l) => l.family === "opendesign-go");
+  assertBool("OpenDesign 8 条套餐 lane 全部同 family（plan 维度互斥）", odLanes.length === 8 && odLanes.every((l) => l.family === "opendesign-go"), `${odLanes.length} 条`);
+  for (const [label, inp] of [["1B", preset1B], ["10B", preset10B], ["197B", real]]) {
+    const { plans: ps } = computePlans(data, inp, defaultToggles, null, 30);
+    const bad = ps.filter((p) => {
+      const od = p.allocation.filter((a) => a.laneId.startsWith("opendesign-") && /-(eco|flash)$/.test(a.laneId));
+      return od.length > 1;
+    });
+    assertBool(`${label} 任何瀑布方案都不同时出现同套餐的 Eco 与 Flash 段`, bad.length === 0, bad.map((p) => p.planId).join(","));
+  }
   // 决定性条款原样进 lane 明细
   assertBool("OpenDesign lane 明细含决定性条款原文（默认仅客户端生效）",
-    L("opendesign-pro").warnings.some((w) => w.includes("默认在 OpenDesign 客户端内生效")));
+    L("opendesign-pro-eco").warnings.some((w) => w.includes("默认在 OpenDesign 客户端内生效")));
 
   // OpenKodo：峰时未公布 → 全高峰保守 + 区间
   check("197B OpenKodo 1017 钱包全高峰 = 目录价 $3,633.60", L("openkodo-payg-1017").monthlyUSD, 3633.6, 0.001);
@@ -342,7 +372,7 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
   assertBool("批量用途不硬出局 OpenKodo/OpenDesign（未核实，只加备注）",
     batchLanes.filter((l) => l.providerId === "openkodo" || l.providerId === "opendesign").every((l) => !l.batchExcluded));
   assertBool("两家 lane 均带批量用途未核实备注",
-    L("openkodo-pro").warnings.some((w) => w.includes("批量用途未核实")) && L("opendesign-pro").warnings.some((w) => w.includes("批量用途未核实")));
+    L("openkodo-pro").warnings.some((w) => w.includes("批量用途未核实")) && L("opendesign-pro-eco").warnings.some((w) => w.includes("批量用途未核实")));
   // 数据溯源齐全
   const rows = data.rows.filter((r) => r.providerId === "openkodo" || r.providerId === "opendesign");
   assertBool("两家 row 数 = 5（2 钱包 + 3 钱包）", rows.length === 5, rows.map((r) => r.rowId).join(","));
@@ -355,12 +385,32 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
   const lanes1B = computeLanes(data, preset1B, defaultToggles);
   const newIds = ["openkodo-payg-1017", "openkodo-payg-eco", "openkodo-go", "openkodo-pro", "openkodo-max",
     "opendesign-flash-peak", "opendesign-flash-offpeak", "opendesign-eco-wallet",
-    "opendesign-go", "opendesign-plus", "opendesign-pro", "opendesign-max"];
-  assertBool("1B 回归：12 条新 lane 全部出现在平铺列表", newIds.every((id) => lanes1B.some((l) => l.laneId === id)),
+    "opendesign-go-eco", "opendesign-go-flash", "opendesign-plus-eco", "opendesign-plus-flash",
+    "opendesign-pro-eco", "opendesign-pro-flash", "opendesign-max-eco", "opendesign-max-flash"];
+  assertBool("1B 回归：16 条新 lane 全部出现在平铺列表", newIds.every((id) => lanes1B.some((l) => l.laneId === id)),
     newIds.filter((id) => !lanes1B.some((l) => l.laneId === id)).join(","));
   // 1B 基线不受影响（仍为 uncensored-fast）
   const { baseline: b1 } = computePlans(data, preset1B, defaultToggles, null);
   check("1B 基线仍为 $11.27（两家新 lane 不夺基线）", b1.totalCostUsd, 11.27, 0.01);
+}
+
+// ============ J. CrowLLM 折扣渠道价格结构不稳定（2026-12-04 实时核价）============
+{
+  // 上游比率单日跳变：completion_ratio 4 → 60（输出价 $0.006 → $0.09/M，15 倍）
+  const row = data.rows.find((r) => r.rowId === "crowllm-discount");
+  assertBool("CrowLLM 折扣渠道现价 = 输入 $0.0015 / 缓存 $0.0003 / 输出 $0.09",
+    row.pricing.input === 0.0015 && row.pricing.cachedInput === 0.0003 && row.pricing.output === 0.09,
+    JSON.stringify(row.pricing));
+  assertBool("CrowLLM 折扣渠道 row 带「价格结构不稳定」标记",
+    row.warnings.some((w) => w.includes("价格结构不稳定") && w.includes("15 倍")),
+    JSON.stringify(row.warnings));
+  assertBool("CrowLLM 折扣渠道 row 带 1/200 成本线警告（含权重未核验）",
+    row.warnings.some((w) => w.includes("1/200") && w.includes("权重")),
+    JSON.stringify(row.warnings));
+  assertBool("非标警告区含 CrowLLM 价格结构不稳定条目",
+    data.nonStandardWarnings.some((w) => w.includes("CrowLLM") && w.includes("价格结构不稳定") && w.includes("不要以此为基准")));
+  // 输入价 $0.0015 vs 官方 $0.30 = 1/200
+  check("CrowLLM 折扣渠道输入价 = 官方 $0.30 的 1/200", 0.3 / row.pricing.input, 200, 0.001);
 }
 
 console.log(`\n=== ${pass} pass / ${fail} fail ===`);

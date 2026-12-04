@@ -18,6 +18,9 @@ const args = new Set(process.argv.slice(2));
 const OFFLINE_OK = args.has("--offline-ok");
 const OFFLINE = args.has("--offline");
 const VERBOSE = args.has("--verbose");
+// --only=openkodo,opendesign：只刷新指定源，其余源沿用 data/providers.json 既有数据（不引入无关上游漂移）
+const ONLY = (process.argv.slice(2).find((a) => a.startsWith("--only="))?.slice(7) ?? "").split(",").filter(Boolean);
+const want = (id) => ONLY.length === 0 || ONLY.includes(id);
 
 const warnings = [];
 const log = (...a) => VERBOSE && console.log(...a);
@@ -423,20 +426,335 @@ async function fetchOpenCode() {
   return { rows, goLive };
 }
 
+// ---------- 7) OpenKodo: public JSON（/api/public/plans + /api/public/models） ----------
+// 口径（DATA-SPEC §12）：API 的 offpeak_* = 标准时段价，input_price_micros_per_mtok 等 base 字段 = 高峰价（标准时段翻倍）。
+// 峰时起止官方未公布 → 行价用高峰（保守），standardRates 存标准时段供明细给区间。
+const microsToUsd = (v) => round6((Number(v) || 0) / 1e6);
+
+function openkodoRates(m) {
+  const base = {
+    input: microsToUsd(m.input_price_micros_per_mtok),
+    cachedInput: microsToUsd(m.cached_input_price_micros_per_mtok),
+    output: microsToUsd(m.output_price_micros_per_mtok),
+  };
+  const off = {
+    input: microsToUsd(m.offpeak_input_price_micros_per_mtok),
+    cachedInput: microsToUsd(m.offpeak_cached_input_price_micros_per_mtok),
+    output: microsToUsd(m.offpeak_output_price_micros_per_mtok),
+  };
+  const hasOff = off.input > 0 && off.output > 0;
+  const standard = hasOff ? off : base;
+  // 高峰：优先用 base（当 base 高于标准时段）；否则按“高峰三项翻倍”推导并标注
+  const peak = base.input > standard.input
+    ? base
+    : { input: round6(standard.input * 2), cachedInput: round6((standard.cachedInput ?? standard.input) * 2), output: round6(standard.output * 2) };
+  const peakDerived = !(base.input > standard.input);
+  return { standard, peak, peakDerived };
+}
+
+// DATA-SPEC §12 快照（2026-12-04 核价）——仅用于与实时值对账告警，不覆盖实时值
+const OPENKODO_SPEC = {
+  "deepseek-v4.1-flash-1017": { standard: { input: 0.15, cachedInput: 0.003, output: 0.6 }, peak: { input: 0.3, cachedInput: 0.006, output: 1.2 } },
+  "deepseek-v4.1-flash-economy": { standard: { input: 0.12, cachedInput: 0.0024, output: 0.48 }, peak: { input: 0.24, cachedInput: 0.0048, output: 0.96 } },
+};
+
+async function fetchOpenKodo() {
+  const rows = [];
+  let planLive = null;
+  try {
+    const [plansJson, modelsJson] = await Promise.all([
+      fetchJson("https://openkodo.dev/api/public/plans"),
+      fetchJson("https://openkodo.dev/api/public/models"),
+    ]);
+    const models = modelsJson?.models ?? modelsJson;
+    if (!Array.isArray(models)) throw new Error("models 字段不是数组（接口结构可能变了）");
+    const byCode = (c) => models.find((m) => m.code === c);
+    const m1017 = byCode("deepseek-v4.1-flash-1017");
+    const mEco = byCode("deepseek-v4.1-flash-economy");
+    if (!m1017 || !mEco) throw new Error("deepseek v4.1 flash 变体未找到（接口结构可能变了）");
+    const now = new Date().toISOString();
+
+    for (const [m, rowId, variant, extraNotes] of [
+      [m1017, "openkodo-payg-1017", "钱包 PAYG（高峰保守口径）", ["Go/Pro 套餐内可用；Pro 另增 Claude Opus 5.5 / Sonnet 5.5 与优先路由"]],
+      [mEco, "openkodo-payg-eco", "Eco 钱包 PAYG（高峰保守口径）", ["与 1017 同权重、生成速度略慢", "⚠️ 钱包价低 20%，但套餐积分消耗约为 1017 的 1.92 倍（由官网估算器示例反推）"]],
+    ]) {
+      const { standard, peak, peakDerived } = openkodoRates(m);
+      const spec = OPENKODO_SPEC[m.code];
+      if (spec) {
+        for (const k of ["input", "cachedInput", "output"]) {
+          if (Math.abs(standard[k] - spec.standard[k]) > 1e-6) warn(`openkodo ${m.code} 标准时段 ${k} 实时值 $${standard[k]} 与 DATA-SPEC §12 快照 $${spec.standard[k]} 不一致（以实时值为准，请人工复核）`);
+          if (Math.abs(peak[k] - spec.peak[k]) > 1e-6) warn(`openkodo ${m.code} 高峰 ${k} 实时值 $${peak[k]} 与 DATA-SPEC §12 快照 $${spec.peak[k]} 不一致（以实时值为准，请人工复核）`);
+        }
+      }
+      rows.push({
+        rowId,
+        providerId: "openkodo",
+        modelName: m.code,
+        variant,
+        currency: "USD",
+        pricing: { kind: "constant", input: peak.input, cachedInput: peak.cachedInput, output: peak.output },
+        standardRates: standard,
+        pricingNote: `标准时段 $${standard.input}/$${standard.cachedInput}/$${standard.output}（未命中/缓存/输出）；高峰三项翻倍 $${peak.input}/$${peak.cachedInput}/$${peak.output}${peakDerived ? "（base 未高于标准时段，按翻倍推导）" : ""}。峰时起止时段官方未公布——本站按保守口径（全高峰）计费，明细给区间`,
+        contextWindow: m.context_window,
+        maxOutput: m.max_output,
+        perf: null,
+        perfNote: "未公开吞吐/TTFT",
+        notes: [
+          ...extraNotes,
+          "月池耗尽后先扣剩余赠额，再按有效目录价 1:1 扣钱包；月余到期清零",
+          "短窗（5h/7天）先触顶返回 429，可用余额全空返回 402",
+        ],
+        warnings: ["峰时起止时段官方未公布——按全高峰保守计费，实际可能更低", "未核实未缓存输入 TPM 保证；是否限制自动化批量用途未核实"],
+        source: "api",
+        sourceUrl: "https://openkodo.dev/api/public/models",
+        fetchedAt: now,
+      });
+    }
+
+    const plans = Array.isArray(plansJson?.plans) ? plansJson.plans : [];
+    if (!plans.length) throw new Error("plans 字段为空（接口结构可能变了）");
+    const tiers = plans.map((p) => ({
+      id: p.code,
+      name: p.name?.en ?? p.code,
+      monthlyFee: round6(p.price_cents / 100),
+      annualFee: round6(p.annual_price_cents / 100),
+      creditsPerMonth: round6(p.included_credits_micros / 1e6),
+      creditsPer7d: round6(p.credits_per_week_micros / 1e6),
+      creditsPer5h: round6(p.credits_per_5h_micros / 1e6),
+      rpm: p.requests_per_minute,
+      concurrency: p.max_concurrency,
+      apiKeys: p.max_api_keys,
+      comingSoon: p.coming_soon === true,
+      ...(p.coming_soon ? { note: "即将上线（未开售，不进排名）" } : {}),
+    }));
+    const req = plansJson?.model_requests?.go ?? {};
+    const r1017 = req["deepseek-v4.1-flash-1017"]?.monthly;
+    const rEco = req["deepseek-v4.1-flash-economy"]?.monthly;
+    planLive = {
+      tiers,
+      ecoCreditMultiplier: r1017 && rEco ? round6(r1017 / rEco) : null,
+      modelRequests: {
+        go: { flash1017: req["deepseek-v4.1-flash-1017"] ?? null, eco: req["deepseek-v4.1-flash-economy"] ?? null },
+      },
+      fetchedAt: now,
+    };
+    if (planLive.ecoCreditMultiplier != null && Math.abs(planLive.ecoCreditMultiplier - 1.92) > 0.02) {
+      warn(`openkodo Eco 套餐积分倍率实时值 ${planLive.ecoCreditMultiplier}× 与 DATA-SPEC §12 的 1.92× 不一致（以实时值为准）`);
+    }
+    log("openkodo rows:", rows.length, "tiers:", tiers.length, "ecoCreditMultiplier:", planLive.ecoCreditMultiplier);
+  } catch (e) {
+    warn(`openkodo API 拉取失败：${e.message}（保留既有数据）`);
+  }
+  return { rows, planLive };
+}
+
+// ---------- 8) OpenDesign: HTML 解析（定价页 + 两个模型页） ----------
+// 定价页在活动期由 JS 把 <template id="bf-pricing-content"> 换进定价区；解析器同时兼容两种 DOM：
+// 优先解析常规卡片（data-tier + data-regular-price + data-total-credits + concurrency-count），找不到时回退到 template 内卡片。
+const OD_TIERS = ["go", "plus", "pro", "max"];
+
+function parseDpuCells(chunk) {
+  const vals = [...chunk.matchAll(/data-usage-value="([a-z]+)"[^>]*>\s*([^<]*)/g)].map((m) => [m[1], m[2].trim()]);
+  const requests = {}, caps = {};
+  for (const [tier, raw] of vals) {
+    const n = Number(String(raw).replace(/[$,\s]/g, ""));
+    if (!Number.isFinite(n)) continue;
+    if (tier in requests) caps[tier] = n; else requests[tier] = n;
+  }
+  return { requests, caps };
+}
+
+function parseOpenDesignPricing(html) {
+  const tplStart = html.indexOf('<template id="bf-pricing-content"');
+  const tplEnd = tplStart >= 0 ? html.indexOf("</template>", tplStart) : -1;
+  const hasTemplate = tplStart >= 0 && tplEnd > tplStart;
+  const regular = hasTemplate ? html.slice(0, tplStart) : html;
+  const template = hasTemplate ? html.slice(tplStart, tplEnd) : "";
+
+  const parseCards = (src) => {
+    const out = {};
+    for (const tier of OD_TIERS) {
+      const m = src.match(new RegExp(`<article[^>]*data-tier="${tier}"[\\s\\S]*?</article>`));
+      if (!m) continue;
+      const card = m[0];
+      const txt = stripHtml(card);
+      const regularPrice = card.match(/data-regular-price="([\d.]+)"/)?.[1];
+      const introPrice = card.match(/data-intro-price="([\d.]+)"/)?.[1];
+      const totalCredits = card.match(/data-total-credits="([\d.]+)"/)?.[1];
+      const concurrency = card.match(/class="concurrency-count"[^>]*>\s*([\d,]+)/)?.[1];
+      const coding = txt.match(/Coding Plan[^$]{0,12}\$(\d[\d,]*)/)?.[1];
+      const flagship = txt.match(/旗舰模型[^$]{0,6}\$(\d[\d,]*)/)?.[1];
+      if (!regularPrice || !totalCredits) continue;
+      out[tier] = {
+        monthlyFee: Number(regularPrice),
+        introMonthlyFee: introPrice ? Number(introPrice) : null,
+        totalCreditsUsd: Number(totalCredits),
+        codingCreditsUsd: coding ? Number(coding.replace(/,/g, "")) : null,
+        flagshipCreditsUsd: flagship ? Number(flagship.replace(/,/g, "")) : null,
+        concurrency: concurrency ? Number(concurrency.replace(/,/g, "")) : null,
+      };
+    }
+    return out;
+  };
+
+  let variant = "regular";
+  let cards = parseCards(regular);
+  if (Object.keys(cards).length < OD_TIERS.length && template) {
+    const tplCards = parseCards(template);
+    if (Object.keys(tplCards).length > Object.keys(cards).length) { cards = tplCards; variant = "bf-template"; }
+  }
+  if (Object.keys(cards).length < OD_TIERS.length) {
+    throw new Error(`定价卡片未解析全（只拿到 ${Object.keys(cards).join("/")}；页面结构可能变了）`);
+  }
+
+  // 每模型每月「使用额度」上限表（dpu 表，常规 DOM）
+  const modelCaps = {};
+  const rowSlice = (marker) => {
+    const s = html.indexOf(marker);
+    if (s < 0) return null;
+    const next = html.indexOf('class="dpu-row', s + marker.length);
+    return html.slice(s, next > 0 ? next : s + 8000);
+  };
+  const flashChunk = rowSlice('data-usage-model="deepseek-v4-1-flash:regular"');
+  if (flashChunk) modelCaps.flash = parseDpuCells(flashChunk).caps;
+  const ecoChunk = rowSlice("data-eco-usage-row");
+  if (ecoChunk) modelCaps.eco = parseDpuCells(ecoChunk).caps;
+
+  const campaign = {
+    startAt: html.match(/data-campaign-start-at="([^"]+)"/)?.[1] ?? null,
+    endAt: html.match(/data-campaign-end-at="([^"]+)"/)?.[1] ?? null,
+    bfActive: /data-bf-active="1"/.test(html),
+    hasTemplate,
+  };
+  return { cards, modelCaps, campaign, variant };
+}
+
+async function fetchOpenDesign() {
+  const rows = [];
+  let planLive = null;
+  const now = new Date().toISOString();
+  try {
+    const html = await curlText("https://open-design.ai/zh/pricing/", 60000);
+    const { cards, modelCaps, campaign, variant } = parseOpenDesignPricing(html);
+    planLive = { cards, modelCaps, campaign, variant, fetchedAt: now, sourceUrl: "https://open-design.ai/zh/pricing/" };
+    if (variant === "bf-template") warn("opendesign 定价页常规卡片缺失，已回退解析黑五 template DOM（并发数等字段沿用人工核实值）");
+    if (campaign.hasTemplate && campaign.bfActive) {
+      log("opendesign 页面处于活动期（template + data-bf-active=1），已按常规价解析");
+    }
+  } catch (e) {
+    warn(`opendesign 定价页 HTML 解析失败：${e.message}（保留既有数据）`);
+  }
+  // Flash 模型页：高峰价 + 闲时价
+  try {
+    const txt = stripHtml(await curlText("https://go.open-design.ai/zh/models/deepseek-v4-1-flash/", 60000));
+    const mIO = txt.match(/输入\s*\/\s*输出单价\s*\$([\d.]+)\s*\/\s*\$([\d.]+)\s*\$([\d.]+)\s*\/\s*\$([\d.]+)/);
+    const mCache = txt.match(/缓存读取\s*\$([\d.]+)\s*\$([\d.]+)/);
+    const mOff = txt.match(/闲时美元单价再降\s*(\d+)%\s*[：:]\s*官方原价\s*\$([\d.]+)\s*\/\s*\$([\d.]+)\s*[（(]\s*折后\s*\$([\d.]+)\s*\/\s*\$([\d.]+)/);
+    if (!mIO || !mCache) throw new Error("Flash 模型页价格锚点未命中（页面结构可能变了）");
+    const peak = { input: Number(mIO[3]), cachedInput: Number(mCache[2]), output: Number(mIO[4]) };
+    const off = mOff
+      ? { input: Number(mOff[4]), cachedInput: round6(peak.cachedInput * (1 - Number(mOff[1]) / 100)), output: Number(mOff[5]), offpeakListed: true, offpeakPct: Number(mOff[1]) }
+      : { input: round6(peak.input / 2), cachedInput: round6(peak.cachedInput / 2), output: round6(peak.output / 2), offpeakListed: false, offpeakPct: 50 };
+    rows.push({
+      rowId: "opendesign-flash-peak",
+      providerId: "opendesign",
+      modelName: "deepseek-v4.1-flash",
+      variant: "钱包 PAYG · 高峰",
+      currency: "USD",
+      pricing: { kind: "constant", input: peak.input, cachedInput: peak.cachedInput, output: peak.output },
+      standardRates: { input: off.input, cachedInput: off.cachedInput, output: off.output },
+      pricingNote: `官方原价 $${mIO[1]}/$${mCache[1]}/$${mIO[2]} 的 78% off；闲时再降 ${off.offpeakPct}%（见「Flash 闲时」lane）。峰/闲时起止时段页面未公布`,
+      perf: null,
+      perfNote: "未公开吞吐/TTFT",
+      notes: ["全上下文统一费率，无长上下文加价", "钱包余额永不过期", "多路由故障转移 + 锁定公开单价 + ZDR"],
+      warnings: ["峰/闲时起止时段页面未公布——高峰/闲时拆成两条独立 lane，不做时间加权"],
+      source: "html",
+      sourceUrl: "https://go.open-design.ai/zh/models/deepseek-v4-1-flash/",
+      fetchedAt: now,
+    });
+    rows.push({
+      rowId: "opendesign-flash-offpeak",
+      providerId: "opendesign",
+      modelName: "deepseek-v4.1-flash",
+      variant: "钱包 PAYG · 闲时",
+      currency: "USD",
+      pricing: { kind: "constant", input: off.input, cachedInput: off.cachedInput, output: off.output },
+      pricingNote: `闲时 = 高峰价再降 ${off.offpeakPct}%；闲时起止时段页面未公布`,
+      perf: null,
+      perfNote: "未公开吞吐/TTFT",
+      notes: ["钱包余额永不过期"],
+      warnings: [
+        off.offpeakListed
+          ? `缓存闲时价页面未列——按高峰缓存价同比例降 ${off.offpeakPct}% 推断 $${off.cachedInput}（未确认）`
+          : "闲时价未在页面列出——按高峰价减半推断（未确认）",
+        "闲时起止时段页面未公布——实际能否全程落在闲时未知",
+      ],
+      source: "html",
+      sourceUrl: "https://go.open-design.ai/zh/models/deepseek-v4-1-flash/",
+      fetchedAt: now,
+    });
+    log("opendesign flash peak:", peak, "offpeak:", off);
+  } catch (e) {
+    warn(`opendesign Flash 模型页 HTML 解析失败：${e.message}（保留既有数据）`);
+  }
+  // Eco 模型页：官方原价零折扣
+  try {
+    const txt = stripHtml(await curlText("https://go.open-design.ai/zh/models/deepseek-v4-1-flash-eco/", 60000));
+    const mIO = txt.match(/输入\s*\/\s*输出单价\s*\$([\d.]+)\s*\/\s*\$([\d.]+)/);
+    const mCache = txt.match(/缓存读取\s*\$([\d.]+)/);
+    if (!mIO || !mCache) throw new Error("Eco 模型页价格锚点未命中（页面结构可能变了）");
+    const rates = { input: Number(mIO[1]), cachedInput: Number(mCache[1]), output: Number(mIO[2]) };
+    const zeroDiscount = /官方原价/.test(txt);
+    rows.push({
+      rowId: "opendesign-eco-wallet",
+      providerId: "opendesign",
+      modelName: "deepseek-v4.1-flash-eco",
+      variant: "Eco 钱包 PAYG（官方原价）",
+      currency: "USD",
+      pricing: { kind: "constant", input: rates.input, cachedInput: rates.cachedInput, output: rates.output },
+      pricingNote: "Eco 钱包按官方原价计费，零折扣；全上下文统一费率",
+      perf: null,
+      perfNote: "未公开吞吐/TTFT",
+      notes: ["钱包余额永不过期", "Eco 套餐倍率 0.27×——是唯一能吃满整池 Coding 额度的 DeepSeek 变体"],
+      warnings: [
+        "Eco 钱包零折扣（= 官方目录价 $0.30/$0.006/$1.20）——全场最贵的 DeepSeek 之一，Flash 钱包高峰价只有它的 22%",
+        ...(zeroDiscount ? [] : ["页面未出现「官方原价」字样——请人工复核是否已开始打折"]),
+      ],
+      source: "html",
+      sourceUrl: "https://go.open-design.ai/zh/models/deepseek-v4-1-flash-eco/",
+      fetchedAt: now,
+    });
+    log("opendesign eco wallet:", rates);
+  } catch (e) {
+    warn(`opendesign Eco 模型页 HTML 解析失败：${e.message}（保留既有数据）`);
+  }
+  return { rows, planLive };
+}
+
 // ---------- merge ----------
 async function main() {
   const existing = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : null;
   const seed = SEED.manual;
 
-  let live = { rows: [], plansLive: null, promo: null, ocGo: null };
+  let live = { rows: [], plansLive: null, promo: null, ocGo: null, okPlan: null, odPlan: null };
   if (!OFFLINE) {
-    const [ogw, cl, dr, unc, exp, oc] = await Promise.all([
-      fetchOpenGateway(), fetchCrowllm(), fetchDeeprelay(), fetchUncensored(), fetchExperiential(), fetchOpenCode(),
+    const [ogw, cl, dr, unc, exp, oc, ok, od] = await Promise.all([
+      want("opengateway") ? fetchOpenGateway() : [],
+      want("crowllm") ? fetchCrowllm() : { rows: [], plansLive: null, promo: null },
+      want("deeprelay") ? fetchDeeprelay() : [],
+      want("uncensoredlabs") ? fetchUncensored() : [],
+      want("experiential") ? fetchExperiential() : [],
+      want("opencode") ? fetchOpenCode() : { rows: [], goLive: null },
+      want("openkodo") ? fetchOpenKodo() : { rows: [], planLive: null },
+      want("opendesign") ? fetchOpenDesign() : { rows: [], planLive: null },
     ]);
-    live.rows = [...ogw, ...cl.rows, ...dr, ...unc, ...exp, ...oc.rows];
+    live.rows = [...ogw, ...cl.rows, ...dr, ...unc, ...exp, ...oc.rows, ...ok.rows, ...od.rows];
     live.plansLive = cl.plansLive;
     live.promo = cl.promo;
     live.ocGo = oc.goLive;
+    live.okPlan = ok.planLive;
+    live.odPlan = od.planLive;
+    if (ONLY.length) log("scoped refresh:", ONLY.join(","));
   } else {
     log("offline mode: skip all fetches");
   }
@@ -449,7 +767,7 @@ async function main() {
 
   // rows present in previous output but neither in live nor seed (e.g. first run): fine.
   // first run: seed nothing for html/api rows unless fetch failed AND no previous => hard error, never empty.
-  const mustHave = ["opengateway-eco", "opengateway-ultrafast", "crowllm-discount", "crowllm-near-official", "crowllm-free", "deeprelay", "uncensored-fast", "experiential", "opencode-payg"];
+  const mustHave = ["opengateway-eco", "opengateway-ultrafast", "crowllm-discount", "crowllm-near-official", "crowllm-free", "deeprelay", "uncensored-fast", "experiential", "opencode-payg", "openkodo-payg-1017", "openkodo-payg-eco", "opendesign-flash-peak", "opendesign-flash-offpeak", "opendesign-eco-wallet"];
   const missing = mustHave.filter((id) => !merged.has(id));
   if (missing.length) {
     if (existing && !OFFLINE) {
@@ -474,7 +792,10 @@ async function main() {
     const row = merged.get(ov.rowId);
     if (!row) continue;
     if (row.perf) {
-      row.perf = { ...row.perf, tps: ov.tps ?? row.perf.tps, ttftSec: ov.ttftSec ?? row.perf.ttftSec, successRate: ov.successRate ?? row.perf.successRate, source: `${ov.note ? ov.note + "；" : ""}${row.perf.source}`, measuredAt: ov.measuredAt };
+      // 幂等：定向刷新沿用旧行时，人工校核备注可能已在 source 里，避免重复拼接
+      const baseSource = row.perf.source ?? "";
+      const source = ov.note && !baseSource.includes(ov.note) ? `${ov.note}；${baseSource}` : baseSource;
+      row.perf = { ...row.perf, tps: ov.tps ?? row.perf.tps, ttftSec: ov.ttftSec ?? row.perf.ttftSec, successRate: ov.successRate ?? row.perf.successRate, source, measuredAt: ov.measuredAt };
     } else {
       row.perf = { tps: ov.tps, ttftSec: ov.ttftSec, successRate: ov.successRate ?? null, latencySec: null, source: ov.note ?? "人工核实", measuredAt: ov.measuredAt };
     }
@@ -482,6 +803,16 @@ async function main() {
 
   // plans: crowllm live plans replace manual tiers when available
   const plans = JSON.parse(JSON.stringify(seed.plans));
+  // 未抓取的源：沿用既有 providers.json 里的套餐对象（保留 api-live/html-live 标记与实时档位）
+  if (ONLY.length && existing?.plans) {
+    for (const p of plans) {
+      const src = { "crowllm-subscription": "crowllm", "opencode-go": "opencode", "openkodo-plans": "openkodo", "opendesign-go": "opendesign" }[p.id];
+      if (src && !want(src)) {
+        const prev = existing.plans.find((x) => x.id === p.id);
+        if (prev) Object.assign(p, JSON.parse(JSON.stringify(prev)));
+      }
+    }
+  }
   if (live.plansLive?.length) {
     const cl = plans.find((p) => p.id === "crowllm-subscription");
     if (cl) {
@@ -499,12 +830,62 @@ async function main() {
       og.tiersSource = "html-live";
     }
   }
-  const promo = live.promo ?? seed.crowllmPromo;
+  // openkodo 套餐：公开 JSON 实时覆盖档位（积分/窗口/RPM/并发/是否开售）
+  if (live.okPlan?.tiers?.length) {
+    const okp = plans.find((p) => p.id === "openkodo-plans");
+    if (okp) {
+      okp.tiers = live.okPlan.tiers;
+      okp.tiersSource = "api-live";
+      okp.fetchedAt = live.okPlan.fetchedAt;
+      if (live.okPlan.ecoCreditMultiplier != null) okp.ecoCreditMultiplier = live.okPlan.ecoCreditMultiplier;
+      okp.rules = {
+        ...okp.rules,
+        liveModelRequests: `API 实时返回（Go 档官网估算器示例）：1017 ${live.okPlan.modelRequests.go.flash1017?.monthly ?? "?"} 请求/月、5h ${live.okPlan.modelRequests.go.flash1017?.five_hour ?? "?"}；Eco ${live.okPlan.modelRequests.go.eco?.monthly ?? "?"} 请求/月、5h ${live.okPlan.modelRequests.go.eco?.five_hour ?? "?"} → Eco 每请求积分消耗为 1017 的 ${live.okPlan.ecoCreditMultiplier ?? "?"} 倍`,
+      };
+    }
+  }
+  // opendesign 套餐：定价页 HTML 实时覆盖价格/额度/并发/每模型月度上限（7天窗、倍率等页面未列的字段沿用人工核实值）
+  if (live.odPlan?.cards) {
+    const odp = plans.find((p) => p.id === "opendesign-go");
+    if (odp) {
+      for (const tier of odp.tiers) {
+        const c = live.odPlan.cards[tier.id];
+        if (!c) continue;
+        tier.monthlyFee = c.monthlyFee;
+        if (c.introMonthlyFee != null) tier.introMonthlyFee = c.introMonthlyFee;
+        tier.totalCreditsUsd = c.totalCreditsUsd;
+        if (c.codingCreditsUsd != null) tier.codingCreditsUsd = c.codingCreditsUsd;
+        if (c.flagshipCreditsUsd != null) tier.flagshipCreditsUsd = c.flagshipCreditsUsd;
+        if (c.concurrency != null) tier.concurrency = c.concurrency;
+      }
+      const caps = live.odPlan.modelCaps ?? {};
+      if (caps.flash && caps.eco) {
+        odp.modelCapsUsd = { ...(odp.modelCapsUsd ?? {}), flash: caps.flash, eco: caps.eco };
+      } else {
+        warn("opendesign 每模型月度使用额度表（dpu）未解析到 flash/eco——沿用人工核实值");
+      }
+      if (live.odPlan.campaign?.startAt && live.odPlan.campaign?.endAt) {
+        odp.rules = {
+          ...odp.rules,
+          campaignWindow: `页面实时声明活动期：${live.odPlan.campaign.startAt} 至 ${live.odPlan.campaign.endAt}（data-campaign-start-at/end-at）；活动权益不建模为免费容量`,
+        };
+      }
+      odp.tiersSource = live.odPlan.variant === "bf-template" ? "html-live(bf-template)" : "html-live";
+      odp.fetchedAt = live.odPlan.fetchedAt;
+    }
+  }
+  const promo = live.promo ?? (ONLY.length && !want("crowllm") ? existing?.crowllmPromo : null) ?? seed.crowllmPromo;
 
   const rows = [...merged.values()].sort((a, b) => {
-    const order = ["deepseek-official", "bailian", "volcengine-ark", "siliconflow", "opengateway", "opencode", "deeprelay", "uncensoredlabs", "crowllm", "experiential"];
+    const order = ["deepseek-official", "bailian", "volcengine-ark", "siliconflow", "opengateway", "opencode", "openkodo", "opendesign", "deeprelay", "uncensoredlabs", "crowllm", "experiential"];
     return order.indexOf(a.providerId) - order.indexOf(b.providerId) || a.rowId.localeCompare(b.rowId);
   });
+
+  // 定向刷新时，保留未被刷新的源的历史告警（避免静默丢失）
+  if (ONLY.length && existing?.meta?.warnings?.length) {
+    const kept = existing.meta.warnings.filter((w) => ONLY.every((id) => !w.toLowerCase().includes(id.toLowerCase())));
+    for (const w of kept) if (!warnings.includes(w)) warnings.unshift(w);
+  }
 
   const providers = seed.providers;
   const now = new Date().toISOString();
@@ -523,6 +904,7 @@ async function main() {
         opengateway: "auto-api", crowllm: "auto-api", deeprelay: "auto-html",
         uncensoredlabs: "auto-html", experiential: "auto-html",
         "deepseek-official": "manual", bailian: "manual", siliconflow: "manual", opencode: "auto-html", "volcengine-ark": "manual",
+        openkodo: "auto-api", opendesign: "auto-html",
       },
       warnings,
     },
@@ -554,6 +936,11 @@ function fallbackRows() {
     "uncensored-fast": mk({ rowId: "uncensored-fast", providerId: "uncensoredlabs", modelName: "deepseek-v4.1-flash-fast", variant: "fast", currency: "USD", pricing: { kind: "constant", input: 0.010, cachedInput: 0.002, output: 0.080 }, maxOutput: 262144, perf: { tps: 114.8, ttftSec: 1.1, successRate: 97.1, latencySec: null }, notes: [], warnings: ["价格低于成本线，权重未经第三方核验"], source: "manual-fallback", sourceUrl: "https://uncensoredlabs.dev/models/deepseek-v4.1-flash-fast" }),
     "opencode-payg": mk({ rowId: "opencode-payg", providerId: "opencode", modelName: "deepseek-v4.1-flash", variant: "PAYG（限时促销）", currency: "USD", pricing: { kind: "constant", input: 0.12, cachedInput: 0.0024, output: 0.48 }, pricingNote: "限时 60% off 促销：目录价 $0.30/$1.20 → 现价 $0.12/$0.48，缓存 $0.0024；不分峰谷；不限客户端", perf: null, perfNote: "官方网关无独立测速", notes: ["不限客户端"], warnings: ["限时 60% off 促销价——促销结束后成本 ×2.5"], source: "manual-fallback", sourceUrl: "https://console.opencode.ai/models" }),
     "experiential": mk({ rowId: "experiential", providerId: "experiential", modelName: "deepseek-v4.1-flash-1017", variant: "瀑布路由（目录价）", currency: "USD", pricing: { kind: "constant", input: 0.30, cachedInput: 0.006, output: 1.20 }, perf: { tps: 260, ttftSec: 0.627, successRate: 99.9, latencySec: null }, notes: ["每日额度内免费"], warnings: ["目录价含路由瀑布"], source: "manual-fallback", sourceUrl: "https://experientiallabs.ai/pricing" }),
+    "openkodo-payg-1017": mk({ rowId: "openkodo-payg-1017", providerId: "openkodo", modelName: "deepseek-v4.1-flash-1017", variant: "钱包 PAYG（高峰保守口径）", currency: "USD", pricing: { kind: "constant", input: 0.30, cachedInput: 0.006, output: 1.20 }, standardRates: { input: 0.15, cachedInput: 0.003, output: 0.60 }, pricingNote: "标准时段 $0.15/$0.003/$0.60；高峰三项翻倍；峰时起止官方未公布——按全高峰保守计费", perf: null, perfNote: "未公开吞吐/TTFT", notes: ["月池耗尽后先扣赠额再按有效目录价 1:1 扣钱包"], warnings: ["峰时起止时段官方未公布"], source: "manual-fallback", sourceUrl: "https://openkodo.dev/api/public/models" }),
+    "openkodo-payg-eco": mk({ rowId: "openkodo-payg-eco", providerId: "openkodo", modelName: "deepseek-v4.1-flash-economy", variant: "Eco 钱包 PAYG（高峰保守口径）", currency: "USD", pricing: { kind: "constant", input: 0.24, cachedInput: 0.0048, output: 0.96 }, standardRates: { input: 0.12, cachedInput: 0.0024, output: 0.48 }, pricingNote: "标准时段 $0.12/$0.0024/$0.48；高峰三项翻倍；峰时起止官方未公布", perf: null, perfNote: "未公开吞吐/TTFT", notes: ["⚠️ 钱包价低 20%，但套餐积分消耗约为 1017 的 1.92 倍（由官网估算器示例反推）"], warnings: ["峰时起止时段官方未公布"], source: "manual-fallback", sourceUrl: "https://openkodo.dev/api/public/models" }),
+    "opendesign-flash-peak": mk({ rowId: "opendesign-flash-peak", providerId: "opendesign", modelName: "deepseek-v4.1-flash", variant: "钱包 PAYG · 高峰", currency: "USD", pricing: { kind: "constant", input: 0.066, cachedInput: 0.00132, output: 0.264 }, standardRates: { input: 0.033, cachedInput: 0.00066, output: 0.132 }, pricingNote: "官方原价 $0.30/$0.006/$1.20 的 78% off；闲时再降 50%", perf: null, perfNote: "未公开吞吐/TTFT", notes: ["钱包余额永不过期"], warnings: ["峰/闲时起止时段页面未公布"], source: "manual-fallback", sourceUrl: "https://go.open-design.ai/zh/models/deepseek-v4-1-flash/" }),
+    "opendesign-flash-offpeak": mk({ rowId: "opendesign-flash-offpeak", providerId: "opendesign", modelName: "deepseek-v4.1-flash", variant: "钱包 PAYG · 闲时", currency: "USD", pricing: { kind: "constant", input: 0.033, cachedInput: 0.00066, output: 0.132 }, pricingNote: "闲时 = 高峰价再降 50%；闲时起止时段页面未公布", perf: null, perfNote: "未公开吞吐/TTFT", notes: ["钱包余额永不过期"], warnings: ["缓存闲时价页面未列——按高峰缓存价减半推断 $0.00066（未确认）", "闲时起止时段页面未公布"], source: "manual-fallback", sourceUrl: "https://go.open-design.ai/zh/models/deepseek-v4-1-flash/" }),
+    "opendesign-eco-wallet": mk({ rowId: "opendesign-eco-wallet", providerId: "opendesign", modelName: "deepseek-v4.1-flash-eco", variant: "Eco 钱包 PAYG（官方原价）", currency: "USD", pricing: { kind: "constant", input: 0.30, cachedInput: 0.006, output: 1.20 }, pricingNote: "Eco 钱包按官方原价计费，零折扣", perf: null, perfNote: "未公开吞吐/TTFT", notes: ["钱包余额永不过期"], warnings: ["Eco 钱包零折扣——全场最贵的 DeepSeek 之一"], source: "manual-fallback", sourceUrl: "https://go.open-design.ai/zh/models/deepseek-v4-1-flash-eco/" }),
   };
 }
 

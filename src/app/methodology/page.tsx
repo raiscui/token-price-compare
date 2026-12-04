@@ -93,6 +93,34 @@ export default function MethodologyPage() {
             </ul>
           </div>
           <div className="rounded-lg border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
+            <h3 className="font-medium">OpenKodo（2026-12-04 核价，DATA-SPEC §12）</h3>
+            <ul className="mt-2 space-y-1 text-xs leading-5">
+              <li>· 数据源：公开 JSON <code>/api/public/plans</code> 与 <code>/api/public/models</code>（无需 key）→ <b>auto-api 每日自动刷新</b>。API 字段口径：<code>offpeak_*</code> = 标准时段价，<code>input_price_micros_per_mtok</code> 等 base 字段 = 高峰价（标准时段三项翻倍）。</li>
+              <li>· 钱包 PAYG（每百万 tokens，未命中/缓存/输出）：1017 标准时段 <b>$0.15 / $0.003 / $0.60</b>、高峰翻倍 $0.30 / $0.006 / $1.20；Eco 标准时段 <b>$0.12 / $0.0024 / $0.48</b>、高峰 $0.24 / $0.0048 / $0.96。</li>
+              <li>· <b>峰时起止时段官方未公布</b> → 24h 均匀场景按<b>保守口径（全高峰）</b>计费，lane 明细同时给出标准时段下界区间；不做任何时间加权（不猜窗口）。</li>
+              <li>· 套餐：Go $9.90（100/50/25 积分 = 月/7天/5小时，RPM 150 / 并发 20）、Pro $19.90（250/100/50，300/40）、Max $99（1250/500/250，800/100，<b>即将上线未开售 → 不进排名</b>）。</li>
+              <li>· 扣费口径：月池耗尽后<b>先扣剩余赠额，再按有效目录价 1:1 扣钱包</b>；月余到期清零；短窗先触顶 429、余额全空 402。</li>
+              <li>· <b>关键坑</b>：同一笔请求 Eco 钱包价低 20%，但<b>套餐积分消耗约为 1017 的 1.92 倍</b>（由官网估算器示例反推：Go 月请求数 48,309 vs 25,163；API 实时反推 1.919843）。实扣可用非流式响应头 <code>X-OpenKodo-Credits-Used-Micros</code> 对账——本站未实测。</li>
+              <li>· 积分折算：1017 积分按标准时段钱包价 1:1 扣减（估算器反推：100K 输入 90% 命中 + 500 输出 = $0.00207/请求 × 48,309 = $100 = Go 月池，完全吻合）。峰时是否同比例翻倍积分消耗<b>未核实</b>——保守口径按翻倍计（容量区间下界）。</li>
+              <li>· 未核实项：任何档位的未缓存输入 TPM 保证；是否限制自动化批量用途（<b>只加备注，不做硬出局</b>）。</li>
+            </ul>
+          </div>
+          <div className="rounded-lg border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
+            <h3 className="font-medium">OpenDesign Go（2026-12-04 实时核价，DATA-SPEC §13）</h3>
+            <ul className="mt-2 space-y-1 text-xs leading-5">
+              <li>· 数据源：<code>open-design.ai/zh/pricing/</code> 与 <code>go.open-design.ai/zh/models/deepseek-v4-1-flash{`{,-eco}`}/</code> HTML 解析 → <b>auto-html 每日自动</b>。活动期页面由 JS 把 <code>template#bf-pricing-content</code> 换进定价区，解析器<b>同时兼容黑五 template 与常规 DOM</b>（优先常规卡片，缺失时回退 template）；失败保留旧数据 + warning。</li>
+              <li>· 钱包 PAYG：Flash 高峰 <b>$0.066 / $0.00132 / $0.264</b>（官方原价 $0.30/$0.006/$1.20 的 78% off）；闲时再降 50% → <b>$0.033 / $0.132</b>，<b>缓存闲时价页面未列 → 按同比例推断 $0.00066（未确认）</b>；<b>Flash Eco 钱包 = 官方原价 $0.30 / $0.006 / $1.20 零折扣</b>（全场最贵的 DeepSeek 之一）。峰/闲时起止时段页面未公布 → 高峰/闲时拆成两条独立 lane，不做时间加权。</li>
+              <li>· 套餐：Go $10 / Go Plus $20 / Go Pro $100 / Go Max $200（月总额度 $220 / $310 / $780 / $1,410 = Coding $220 / $290 / $660 / $1,110 + 旗舰按量 $0 / $20 / $120 / $300；并发 10 / 20 / 30 / 50）。</li>
+              <li>· 倍率：Eco <b>0.27×</b>、Flash <b>0.5×</b>、1× 档、4× 档。<b>已验证不变量：每模型每月使用额度 × 倍率 = 各档常数（$60/$80/$180/$300）→ 只有 Eco 能吃满整池 Coding 额度</b>；Flash 上限只有 Eco 的一半（$120/$160/$360/$600 vs $220/$290/$660/$1,110）。</li>
+              <li>· <b>瀑布段套餐免费容量换算口径</b>：容量（tokens）= <b>该模型月度使用额度上限 ÷ 你用量结构下的官方目录价单位成本</b>（引擎按你的输入/输出/缓存比例把 $0.30/$0.006/$1.20 折算成 $/百万 tokens）。本站套餐 lane 按 <b>Eco 口径</b>建模（Eco 是唯一能吃满整池的变体），lane 明细同时给出 Flash 上限与覆盖百分比。</li>
+              <li>· 抵扣顺序：Coding → 旗舰额度（Go 无旗舰额度）→ 全用尽则停（除非开自动充值）。引擎的免费段 = Eco 上限 + 旗舰额度（与 DATA-SPEC §13 的 Go Pro 常态月 ≈$728 口径一致）；<b>旗舰额度续扣是否受每模型月度上限约束未确认</b>，保守下界（仅 Eco 上限）在 lane 容量区间里给出。</li>
+              <li>· 窗口：Coding Plan 额度 7 天滚动（Go 另有 5h 窗），未用完不结转；钱包余额永不过期。黑五充值赠送档位（$200/$500/$1,000/$3,000 → 10/15/20/25%）仅作备注；model-credits 页另有「首充赠 50% 最高 $1,500」的口径冲突，<b>以结账页为准</b>。</li>
+              <li>· <b>决定性条款（帮助中心原文）</b>：「套餐附带的免费用量和客户端限时活动<b>默认在 OpenDesign 客户端内生效</b>；如需用于 MCP、CLI 或 Cloud API，请先查看对应活动的适用范围说明。」→ 黑五「7×24 小时 DeepSeek 无限用」（Pro/Max）<b>不得建模为免费容量</b>，仅作 promo 备注 + 风险提示。</li>
+              <li>· 促销价不建常态：黑五活动期 2026-11-21 18:00 至 2026-12-05 00:00（UTC+8）已结束或即将结束；首月 8 折与 7 天无限只作 promo 备注断言（Go Pro 含 7 天无限 ≈$521），<b>不进排名</b>。</li>
+              <li>· 未核实项：闲时起止时段；是否限制自动化批量用途（<b>只加备注，不做硬出局</b>）。</li>
+            </ul>
+          </div>
+          <div className="rounded-lg border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
             <h3 className="font-medium">速度口径</h3>
             <ul className="mt-2 space-y-1 text-xs leading-5">
               <li>· 实测速度（tok/s、TTFT、成功率）来自各平台自公开的测量页/API：deeprelay 为 7 天 p50，CrowLLM 为 24h 滚动窗口，UncensoredLabs 为 24h。</li>
@@ -105,6 +133,7 @@ export default function MethodologyPage() {
             <ul className="mt-2 space-y-1 text-xs leading-5">
               <li>· 「峰值/夜间占比」是简化映射：你的输入直接按比例分配到工作日白天/夜间/周末三个桶，再按各家窗口定价。</li>
               <li>· deeprelay 周上限未建模（按月额度直接抵扣）；Experiential 按 30 天均匀分布近似；OpenCode Go 的 5h/周滚动窗未建模（均匀用量成立，集中爆发会撞窗），超额按 PAYG 价比例折算。</li>
+              <li>· OpenKodo / OpenDesign 的 5h/7 天滚动窗同样未建模；OpenKodo 溢出按 1017 高峰钱包价计（保守），OpenDesign 溢出按 Flash 钱包高峰价计（= 目录价的 22%，比 Eco 钱包零折扣便宜得多）。</li>
               <li>· CrowLLM credit 视为等价现金（永不重置）；UncensoredLabs 折扣包费用=等额 credit 不计额外成本。</li>
               <li>· 计算器的每一项近似都在结果展开明细里以「≈ 假设」标明。误差可能大于价差，精确报价以账单为准。</li>
             </ul>

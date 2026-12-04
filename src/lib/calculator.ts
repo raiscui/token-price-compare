@@ -214,6 +214,10 @@ export interface LaneResult {
   infeasible?: boolean; // 独奏不可行（物理上限 or 无超额路径的额度硬顶）
   supplyM?: number; // 独奏供应上限（百万 tokens/月）
   infeasibleReason?: string;
+  unavailable?: boolean; // 未开售/即将上线——保留在平铺列表但不进排名、不进瀑布
+  unavailableReason?: string;
+  capacityRangeM?: [number, number]; // 套餐免费容量区间 [保守, 乐观]（百万 tokens/月）
+  modelCapUsd?: number; // 该 lane 依赖的每模型月度使用额度上限（官方目录价价值口径，USD）
   interactiveOnly?: boolean; // 服务条款限交互编码流量；批量用途硬出局
   batchExcluded?: boolean; // 当前 purpose=batch 时被服务条款排除
   segments: LaneSegments; // 瀑布分配用的段落模型
@@ -243,6 +247,7 @@ export interface PlanOption {
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const r4 = (v: number) => Math.round(v * 10000) / 10000;
+const fmtFee = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
 
 type LaneDraft = Omit<LaneResult, "notes" | "assumptions" | "warnings" | "breakdown" | "monthlyUSD"> &
   Partial<Pick<LaneResult, "notes" | "assumptions" | "warnings" | "breakdown">> & { monthlyUSD: number };
@@ -513,6 +518,162 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
     }
   }
 
+  // ---------- OpenKodo：钱包 PAYG（峰时未公布 → 全高峰保守口径）+ Go / Pro / Max ----------
+  {
+    const row1017 = rowById(data, "openkodo-payg-1017");
+    const rowEco = rowById(data, "openkodo-payg-eco");
+    const peakOf = (row: Row) => row.pricing as RateSet & { kind: string };
+    const stdOf = (row: Row) => (row.standardRates ?? row.pricing) as RateSet & { kind: string };
+    for (const [row, laneId, label] of [
+      [row1017, "openkodo-payg-1017", "OpenKodo 钱包 PAYG 1017（全高峰保守）"],
+      [rowEco, "openkodo-payg-eco", "OpenKodo 钱包 PAYG Eco（全高峰保守）"],
+    ] as const) {
+      const peak = peakOf(row);
+      const std = stdOf(row);
+      const costPeak = constantCost(input, peak);
+      const costStd = constantCost(input, std);
+      lanes.push(lane({
+        laneId, laneLabel: label, providerId: "openkodo",
+        family: "openkodo", kind: "payg",
+        monthlyUSD: costPeak, nativeCurrency: "USD", nativeCost: costPeak,
+        breakdown: { subscriptionFee: 0, includedUsage: 0, paygCost: costPeak, excessCost: 0 },
+        notes: [
+          `高峰价（全高峰保守口径）$${peak.input}/$${peak.cachedInput}/$${peak.output} → $${costPeak}/月`,
+          `标准时段价 $${std.input}/$${std.cachedInput}/$${std.output} → $${costStd}/月（区间 $${costStd}–$${costPeak}）`,
+          "峰时起止时段官方未公布——24h 均匀场景按保守口径（全高峰）计费，不做时间加权",
+          "月池耗尽后先扣剩余赠额，再按有效目录价 1:1 扣钱包；月余到期清零",
+          "短窗（5h/7 天）先触顶返回 429，可用余额全空返回 402",
+        ],
+        assumptions: ["峰时窗口未公布：按全高峰计费，实际成本可能落在区间下界（标准时段）"],
+        warnings: ["峰时起止时段官方未公布", "未核实未缓存输入 TPM 保证；是否限制自动化批量用途未核实（只加备注，不做硬出局）"],
+        segments: { fixedFeeUsd: 0, seg0CapacityM: null, overflowNativeRate: null, paygRate: totalTokensM > 0 ? costPeak / totalTokensM : 0, hasOverflow: true },
+      }));
+    }
+
+    // 套餐 lane（按 1017 口径；Eco 的积分消耗倍率为 1017 的 ecoMult 倍）
+    const plan = planById(data, "openkodo-plans");
+    const ecoMult = plan.ecoCreditMultiplier ?? 1.92;
+    const peak = peakOf(row1017);
+    const std = stdOf(row1017);
+    const unitPeak = totalTokensM > 0 ? constantCost(input, peak) / totalTokensM : 0;
+    const unitStd = totalTokensM > 0 ? constantCost(input, std) / totalTokensM : 0;
+    for (const tier of plan.tiers) {
+      const fee = tier.monthlyFee as number;
+      const credits = tier.creditsPerMonth as number;
+      const capPeakM = unitPeak > 0 ? r2(credits / unitPeak) : null;
+      const capStdM = unitStd > 0 ? r2(credits / unitStd) : null;
+      const overflow = capPeakM == null ? 0 : r4(Math.max(0, totalTokensM - capPeakM) * unitPeak);
+      const total = r4(fee + overflow);
+      const comingSoon = tier.comingSoon === true;
+      lanes.push(lane({
+        laneId: `openkodo-${tier.id}`, laneLabel: `OpenKodo ${tier.name} $${fmtFee(fee)}/月`, providerId: "openkodo",
+        family: "openkodo-plan", kind: "subscription",
+        monthlyUSD: total, nativeCurrency: "USD", nativeCost: total,
+        breakdown: { subscriptionFee: fee, includedUsage: Math.min(credits, r4(capPeakM == null ? 0 : Math.min(totalTokensM, capPeakM) * unitPeak)), paygCost: 0, excessCost: overflow },
+        notes: [
+          `月积分池 ${credits}（1 积分 = $1 用量面值）· 7 天 ${tier.creditsPer7d} · 5 小时 ${tier.creditsPer5h}；RPM ${tier.rpm} / 并发 ${tier.concurrency}`,
+          `按 1017 口径的免费容量：保守（全高峰）${capPeakM?.toLocaleString() ?? "∞"}M tokens，乐观（全标准时段）${capStdM?.toLocaleString() ?? "∞"}M tokens`,
+          `⚠️ 关键坑：同一笔请求 Eco 钱包价低 20%，但套餐积分消耗约为 1017 的 ${Math.round(ecoMult * 100) / 100} 倍（API 实时反推 ${ecoMult}，由官网估算器示例得）→ 换成 Eco 后套餐容量约除以 ${Math.round(ecoMult * 100) / 100}`,
+          "月池耗尽后先扣剩余赠额，再按有效目录价 1:1 扣钱包（本站溢出按 1017 高峰钱包价计）",
+          "所有模型共享滚动 5 小时 / 7 天额度与当期月池；短窗先触顶 429，余额全空 402",
+        ],
+        assumptions: [
+          "积分按 1017 标准时段钱包价 1:1 扣减（官网估算器反推：100K 输入 90% 命中 + 500 输出 = $0.00207/请求，Go 月池 = 48,309 请求，完全吻合）",
+          "峰时是否同比例翻倍积分消耗未核实——保守口径按翻倍计（容量区间下界）",
+          "5h/7 天滚动窗未建模（均匀用量成立，集中突发会撞窗）",
+        ],
+        warnings: ["峰时起止时段官方未公布", "Eco 积分倍率仅由示例推得——实扣可用非流式响应头 X-OpenKodo-Credits-Used-Micros 对账", "是否限制自动化批量用途未核实（只加备注，不做硬出局）"],
+        unavailable: comingSoon,
+        unavailableReason: comingSoon ? "即将上线（API 返回 coming_soon=true）——尚未开售，不参与排名与瀑布分配" : undefined,
+        capacityRangeM: capPeakM != null && capStdM != null ? [capPeakM, capStdM] : undefined,
+        modelCapUsd: credits,
+        segments: { fixedFeeUsd: fee, seg0CapacityM: capPeakM, overflowNativeRate: unitPeak, paygRate: unitPeak, hasOverflow: true },
+      }));
+    }
+  }
+
+  // ---------- OpenDesign：钱包 PAYG 三条 + Go / Go Plus / Go Pro / Go Max ----------
+  {
+    const flashPeakRow = rowById(data, "opendesign-flash-peak");
+    const flashOffRow = rowById(data, "opendesign-flash-offpeak");
+    const ecoRow = rowById(data, "opendesign-eco-wallet");
+    const rateOf = (row: Row) => row.pricing as RateSet & { kind: string };
+    for (const [row, laneId, label, extra] of [
+      [flashPeakRow, "opendesign-flash-peak", "OpenDesign Flash 钱包 · 高峰", "闲时再降 50%——见「OpenDesign Flash 钱包 · 闲时」lane（闲时起止时段未公布，不做时间加权）"],
+      [flashOffRow, "opendesign-flash-offpeak", "OpenDesign Flash 钱包 · 闲时", "闲时价 = 高峰价再降 50%；缓存闲时价页面未列，按同比例推断"],
+      [ecoRow, "opendesign-eco-wallet", "OpenDesign Eco 钱包（官方原价）", "Eco 套餐倍率 0.27×——是唯一能吃满整池 Coding 额度的 DeepSeek 变体"],
+    ] as const) {
+      const rates = rateOf(row);
+      const cost = constantCost(input, rates);
+      lanes.push(lane({
+        laneId, laneLabel: label, providerId: "opendesign",
+        family: "opendesign-wallet", kind: "payg",
+        monthlyUSD: cost, nativeCurrency: "USD", nativeCost: cost,
+        breakdown: { subscriptionFee: 0, includedUsage: 0, paygCost: cost, excessCost: 0 },
+        notes: [
+          `钱包价 $${rates.input}/$${rates.cachedInput}/$${rates.output}（未命中/缓存/输出）`,
+          extra,
+          "全上下文统一费率，无长上下文加价；钱包余额永不过期",
+          "多路由故障转移 + 锁定公开单价 + ZDR 零数据留存",
+        ],
+        assumptions: ["峰/闲时起止时段页面未公布——高峰/闲时拆成两条独立 lane，不做时间加权"],
+        warnings: [
+          ...(row.warnings ?? []),
+          "是否限制自动化批量用途未核实（只加备注，不做硬出局）",
+        ],
+        segments: { fixedFeeUsd: 0, seg0CapacityM: null, overflowNativeRate: null, paygRate: totalTokensM > 0 ? cost / totalTokensM : 0, hasOverflow: true },
+      }));
+    }
+
+    const plan = planById(data, "opendesign-go");
+    const catalog = rateOf(ecoRow); // Eco 钱包 = 官方目录价（零折扣）→ 官方目录价价值口径
+    const flashRates = rateOf(flashPeakRow);
+    const catalogCost = constantCost(input, catalog);
+    const flashCost = constantCost(input, flashRates);
+    const unitCatalog = totalTokensM > 0 ? catalogCost / totalTokensM : 0;
+    const unitFlash = totalTokensM > 0 ? flashCost / totalTokensM : 0;
+    const caps = plan.modelCapsUsd ?? {};
+    for (const tier of plan.tiers) {
+      const fee = tier.monthlyFee as number;
+      const ecoCap = (caps.eco?.[tier.id] as number | undefined) ?? (tier.codingCreditsUsd as number);
+      const flashCap = caps.flash?.[tier.id] as number | undefined;
+      const flagship = (tier.flagshipCreditsUsd as number | undefined) ?? 0;
+      const usableUsd = ecoCap + flagship;
+      const capOnlyM = unitCatalog > 0 ? r2(ecoCap / unitCatalog) : null;
+      const capFullM = unitCatalog > 0 ? r2(usableUsd / unitCatalog) : null;
+      const overflow = capFullM == null ? 0 : r4(Math.max(0, totalTokensM - capFullM) * unitFlash);
+      const total = r4(fee + overflow);
+      const coverage = catalogCost > 0 ? r2((ecoCap / catalogCost) * 100) : null;
+      lanes.push(lane({
+        laneId: `opendesign-${tier.id}`, laneLabel: `OpenDesign ${tier.name} $${fmtFee(fee)}/月（Eco 口径）`, providerId: "opendesign",
+        family: "opendesign-go", kind: "subscription",
+        monthlyUSD: total, nativeCurrency: "USD", nativeCost: total,
+        breakdown: { subscriptionFee: fee, includedUsage: Math.min(usableUsd, catalogCost), paygCost: 0, excessCost: overflow },
+        notes: [
+          `Eco 每月使用额度上限 $${ecoCap}（官方目录价价值口径）≈ ${capOnlyM?.toLocaleString() ?? "∞"}M tokens；Coding 用尽后续扣旗舰额度 $${flagship} → 合计 $${usableUsd} ≈ ${capFullM?.toLocaleString() ?? "∞"}M tokens`,
+          `你的用量目录价价值 $${catalogCost}：Eco 上限覆盖 ${coverage ?? "—"}%`,
+          flashCap != null ? `Flash 上限仅 $${flashCap}（0.5× 倍率）——只有 Eco（0.27×）能吃满整池 Coding 额度` : "",
+          `抵扣顺序：Coding → 旗舰额度（Go 无旗舰额度）；全用尽则停，除非开自动充值 → 溢出本站按 Flash 钱包高峰价计（目录价的 ${unitCatalog > 0 ? Math.round((unitFlash / unitCatalog) * 100) : "?"}%）`,
+          `并发 ${tier.concurrency}（工作空间共享）；Coding 额度 7 天滚动${tier.window5hUsd != null ? ` + Go 5h 窗（Eco $${tier.window5hUsd} / Flash $${tier.window5hFlashUsd}）` : "（本档无 5h 窗）"}；未用完不结转`,
+          "促销权益（黑五首月 8 折、Pro/Max 7×24 小时 DeepSeek 无限用）不建模为免费容量，仅作 promo 备注",
+        ].filter(Boolean),
+        assumptions: [
+          "容量换算：免费容量（USD 额度）÷ 你用量结构下的官方目录价单位成本（输入/输出/缓存比例折算）",
+          "旗舰额度续扣是否受每模型月度上限约束未确认——本站按可续扣计（与 DATA-SPEC §13 的 Go Pro ≈$728 口径一致）",
+          "7 天滚动窗未建模（均匀用量成立，集中突发会撞窗）",
+        ],
+        warnings: [
+          "⚠️ 帮助中心原文：「套餐附带的免费用量和客户端限时活动默认在 OpenDesign 客户端内生效；如需用于 MCP、CLI 或 Cloud API，请先查看对应活动的适用范围说明。」→ 促销权益默认仅客户端",
+          "闲时起止时段页面未公布；是否限制自动化批量用途未核实（只加备注，不做硬出局）",
+          "model-credits 页「首充赠 50% 最高 $1,500」与定价页口径不一致——以结账页为准",
+        ],
+        capacityRangeM: capOnlyM != null && capFullM != null ? [capOnlyM, capFullM] : undefined,
+        modelCapUsd: ecoCap,
+        segments: { fixedFeeUsd: fee, seg0CapacityM: capFullM, overflowNativeRate: unitFlash, paygRate: unitFlash, hasOverflow: true },
+      }));
+    }
+  }
+
   // ---------- deeprelay PAYG + Base / Plus ----------
   {
     const row = rowById(data, "deeprelay");
@@ -713,7 +874,11 @@ export function computeLanes(data: ProvidersData, input: CalcInput, t: Toggles):
     }
   }
 
-  return lanes.sort((a, b) => a.monthlyUSD - b.monthlyUSD);
+  // 未开售 lane 不进排名：排在全部可售 lane 之后
+  return lanes.sort((a, b) => {
+    if (!!a.unavailable !== !!b.unavailable) return a.unavailable ? 1 : -1;
+    return a.monthlyUSD - b.monthlyUSD;
+  });
 }
 
 // ============ 瀑布分配：组合方案优化 ============
@@ -728,7 +893,7 @@ export function computePlans(
   const totalTokensM = input.monthlyInputM + input.monthlyOutputM;
   // 可用 lane：未被用户取消、未因用途排除、非参照行、非 blocked
   const usable = allLanes.filter((l) =>
-    !l.reference && !l.blocked && !l.batchExcluded && (activeLaneIds === null || activeLaneIds.has(laneKey(l)))
+    !l.reference && !l.blocked && !l.batchExcluded && !l.unavailable && (activeLaneIds === null || activeLaneIds.has(laneKey(l)))
   );
   const paygLanes = usable.filter((l) => l.kind === "payg" || l.kind === "discounted-payg");
   const subLanes = usable.filter((l) => l.kind === "subscription");

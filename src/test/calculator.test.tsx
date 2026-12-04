@@ -63,6 +63,35 @@ test("waterfall plans render and react to usage input", async () => {
   expect(document.body.textContent).toContain("合计 = 订阅门票");
 });
 
+test("OpenKodo and OpenDesign flat lanes render with their caveats", () => {
+  render(<Calculator />);
+  const text = document.body.textContent ?? "";
+  // 12 条新 lane 全部出现在平铺列表
+  for (const label of [
+    "OpenKodo 钱包 PAYG 1017",
+    "OpenKodo 钱包 PAYG Eco",
+    "OpenKodo Go $9.90/月",
+    "OpenKodo Pro $19.90/月",
+    "OpenKodo Max $99/月",
+    "OpenDesign Flash 钱包 · 高峰",
+    "OpenDesign Flash 钱包 · 闲时",
+    "OpenDesign Eco 钱包",
+    "OpenDesign Go $10/月",
+    "OpenDesign Go Plus $20/月",
+    "OpenDesign Go Pro $100/月",
+    "OpenDesign Go Max $200/月",
+  ]) {
+    expect(text, `${label} 未出现在平铺列表`).toContain(label);
+  }
+  // 未开售标注
+  expect(text).toContain("未开售·不进排名");
+  // 关键风险提示（折叠面板展开后可见；引擎层断言见 scripts/verify-calc.mjs）
+  expect(text).toContain("峰/闲时起止时段官方均未公布");
+  // 不得新增任何订阅选择器
+  expect(text).not.toContain("订阅档位选择");
+  expect(text).not.toContain("选择套餐档");
+});
+
 test("batch purpose excludes interactive-only lanes", async () => {
   const agent = createAgent();
   render(<Calculator />);

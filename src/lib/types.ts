@@ -49,6 +49,8 @@ export interface Row {
   pricing: Pricing;
   pricingNote?: string;
   ecoDoubled?: RateSet;
+  /** 非高峰/标准时段费率（高峰价存 pricing）；峰时窗口未公布时供明细给区间 */
+  standardRates?: RateSet;
   contextWindow?: number;
   maxOutput?: number;
   perf: Perf | null;
@@ -101,6 +103,12 @@ export interface Plan {
   tiersNote?: string;
   tiersSource?: string;
   rules: Record<string, unknown>;
+  /** 每模型每月「使用额度」上限（官方目录价价值口径），tierId -> USD */
+  modelCapsUsd?: Record<string, Record<string, number>>;
+  sourceUrl?: string;
+  fetchedAt?: string;
+  /** OpenKodo：Eco 相对 1017 的每请求套餐积分消耗倍率（由官网估算器示例反推） */
+  ecoCreditMultiplier?: number;
 }
 
 export interface ProvidersData {

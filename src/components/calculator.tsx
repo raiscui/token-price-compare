@@ -186,7 +186,7 @@ export function Calculator() {
   };
 
   // 平铺展示：排除参照行与批量用途出局行之外，可行区按独奏成本排序；不可行/出局区单独展示
-  const feasibleLanes = lanes.filter((l) => !l.infeasible && !l.batchExcluded && !l.blocked);
+  const feasibleLanes = lanes.filter((l) => !l.infeasible && !l.batchExcluded && !l.blocked && !l.unavailable);
   const outLanes = lanes.filter((l) => l.infeasible || l.batchExcluded || l.blocked);
   const maxCost = valid ? Math.max(...feasibleLanes.map((l) => l.monthlyUSD), 1) : 1;
   const cheapest = valid ? feasibleLanes.filter((l) => !l.reference)[0] : null;
@@ -415,7 +415,7 @@ export function Calculator() {
             {lanes.filter((l) => !l.batchExcluded).map((lane) => {
               const widthPct = Math.max(2, (lane.monthlyUSD / maxCost) * 100);
               const checked = activeIds.has(lane.laneId);
-              const outSolo = lane.infeasible || lane.blocked;
+              const outSolo = lane.infeasible || lane.blocked || lane.unavailable;
               return (
                 <li key={lane.laneId} className={`rounded-lg border bg-white dark:bg-stone-900 ${outSolo ? "border-red-200/70 opacity-75 dark:border-red-900/50" : "border-stone-200 dark:border-stone-800"}`}>
                   <Accordion>
@@ -423,7 +423,8 @@ export function Calculator() {
                       <div className="flex items-center gap-3 px-3 py-2.5">
                         <Checkbox
                           aria-label={`${lane.laneLabel} 参与瀑布分配`}
-                          checked={checked}
+                          checked={checked && !lane.unavailable}
+                          disabled={lane.unavailable === true}
                           onCheckedChange={() => toggleLane(lane.laneId)}
                           className="h-4 w-4 shrink-0"
                         />
@@ -432,6 +433,7 @@ export function Calculator() {
                             <span className="text-sm font-medium">{lane.laneLabel}</span>
                             {lane.reference && <span className="rounded bg-stone-100 px-1 text-[10px] text-stone-500 dark:bg-stone-800 dark:text-stone-400">参照</span>}
                             {lane.blocked && <span className="rounded bg-red-100 px-1 text-[10px] text-red-600 dark:bg-red-900/50 dark:text-red-300">需订阅准入</span>}
+                            {lane.unavailable && <span className="rounded bg-stone-200 px-1 text-[10px] text-stone-600 dark:bg-stone-700 dark:text-stone-300">未开售·不进排名</span>}
                             {lane.infeasible && <span className="rounded bg-red-100 px-1 text-[10px] text-red-600 dark:bg-red-900/50 dark:text-red-300">独奏不可行</span>}
                             {lane.interactiveOnly && <span className="rounded bg-amber-100 px-1 text-[10px] text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">限交互</span>}
                           </div>
@@ -453,6 +455,15 @@ export function Calculator() {
                         <div className="space-y-2 border-t border-stone-100 px-3 py-3 text-xs text-stone-600 dark:border-stone-800 dark:text-stone-300">
                           {lane.infeasibleReason && (
                             <p className="rounded bg-red-50 px-2 py-1.5 text-red-700 dark:bg-red-950/40 dark:text-red-300">{lane.infeasibleReason}</p>
+                          )}
+                          {lane.unavailableReason && (
+                            <p className="rounded bg-stone-100 px-2 py-1.5 text-stone-600 dark:bg-stone-800 dark:text-stone-300">{lane.unavailableReason}</p>
+                          )}
+                          {lane.capacityRangeM && (
+                            <p className="num rounded bg-emerald-50 px-2 py-1.5 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                              套餐免费容量区间：{lane.capacityRangeM[0].toLocaleString()}M（保守）– {lane.capacityRangeM[1].toLocaleString()}M（乐观）tokens/月
+                              {lane.modelCapUsd != null && ` · 额度口径 $${lane.modelCapUsd}`}
+                            </p>
                           )}
                           {(lane.breakdown.subscriptionFee > 0 || lane.breakdown.excessCost > 0) && (
                             <div className="num flex flex-wrap gap-x-4 gap-y-1">
@@ -500,7 +511,7 @@ export function Calculator() {
         )}
 
         <p className="text-xs text-stone-400 dark:text-stone-500">
-          单位：美元/月。人民币渠道按 {data.cnyPerUsd} 折算对比（推断/约定汇率）。三套峰谷定义不可混用：官方为北京时间工作日 9-12+14-18 点（deeprelay 同此时段的 UTC 表达 01-04+06-10）；百炼/硅基为北京时间凌晨 2-8 每天；OpenGateway 为 KST 分时段。瀑布分配是近似模型：额度消耗按混合比例均匀折算，未建模周/5h 滚动窗内的集中突发。
+          单位：美元/月。人民币渠道按 {data.cnyPerUsd} 折算对比（推断/约定汇率）。三套峰谷定义不可混用：官方为北京时间工作日 9-12+14-18 点（deeprelay 同此时段的 UTC 表达 01-04+06-10）；百炼/硅基为北京时间凌晨 2-8 每天；OpenGateway 为 KST 分时段。OpenKodo 与 OpenDesign 的峰/闲时起止时段官方均未公布——OpenKodo 按保守口径全高峰计费并在明细给区间，OpenDesign 拆成高峰/闲时两条独立 lane。瀑布分配是近似模型：额度消耗按混合比例均匀折算，未建模周/5h 滚动窗内的集中突发。
         </p>
       </div>
     </div>

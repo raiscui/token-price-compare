@@ -175,9 +175,14 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
     "uncensored-fast", "uncensored-developer", "uncensored-growth", "uncensored-scale",
     "crowllm-payg", "crowllm-starter", "crowllm-plus", "crowllm-pro", "crowllm-max",
     "experiential-catalog", "experiential-pro", "experiential-max", "experiential-ultra",
+    "openkodo-payg-1017", "openkodo-payg-eco", "openkodo-go", "openkodo-pro", "openkodo-max",
+    "opendesign-flash-peak", "opendesign-flash-offpeak", "opendesign-eco-wallet",
+    "opendesign-go", "opendesign-plus", "opendesign-pro", "opendesign-max",
   ];
   const missing = expected.filter((id) => !ids.includes(id));
   assertBool(`平铺 lane 完整（${expected.length} 条预期）`, missing.length === 0, missing.length ? `缺: ${missing.join(",")}` : `${lanes.length} 条实际`);
+  assertBool("平铺 lane 总数 = 49（37 旧 + 12 新）", lanes.length === 49, `实际 ${lanes.length}`);
+  // 无订阅选择器残留：lane 一律以 checkbox 平铺进场（详见 src/test/calculator.test.tsx 的 label 断言）
   // 每个订阅档位独立成行
   assertBool("百炼 4 档独立", ["lite", "essential", "standard", "pro"].every((t) => ids.includes(`bailian-tp-${t}`)));
   assertBool("Experiential 3 档独立", ["pro", "max", "ultra"].every((t) => ids.includes(`experiential-${t}`)));
@@ -276,6 +281,83 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
   const cheapestSubPlan = plans[0];
   assertBool("10M 小用量订阅方案全部贵于纯 PAYG 基线", cheapestSubPlan.totalCostUsd > baseline.totalCostUsd, `最便宜组合 $${cheapestSubPlan.totalCostUsd} vs 基线 $${baseline.totalCostUsd}`);
   assertBool("10M 基线为 uncensored-fast 全额", baseline.allocation.length === 1 && baseline.allocation[0].laneId === "uncensored-fast");
+}
+
+// ============ I. OpenKodo / OpenDesign 平铺 lane（DATA-SPEC §12 / §13，2026-12-04 核价）============
+{
+  // 真实画像 197B（与 F1 同口径）
+  const real = { monthlyInputM: 196800, monthlyOutputM: 378, cacheHitRate: 190000 / 196800, timePattern: "uniform" };
+  const lanesR = computeLanes(data, real, defaultToggles);
+  const L = (id) => lanesR.find((l) => l.laneId === id);
+  // 官方目录价价值（= Eco 钱包全量，零折扣）
+  const catalogCost = L("opendesign-eco-wallet").monthlyUSD;
+  check("197B OpenDesign Eco 钱包全量 ≈ $3,633.60", catalogCost, 3633.6, 0.001);
+  check("197B OpenDesign Flash 钱包高峰全量 ≈ $799.39", L("opendesign-flash-peak").monthlyUSD, 799.39, 0.001);
+  // Eco 上限覆盖（官方目录价价值口径）
+  check("197B Go Max Eco 上限覆盖 30.5%", (L("opendesign-max").modelCapUsd / catalogCost) * 100, 30.5, 0.01);
+  check("197B Go Pro Eco 上限覆盖 18.2%", (L("opendesign-pro").modelCapUsd / catalogCost) * 100, 18.2, 0.01);
+  check("197B Go Eco 上限覆盖 6.1%", (L("opendesign-go").modelCapUsd / catalogCost) * 100, 6.1, 0.01);
+  // 容量换算：额度上限 ÷ 目录价单位成本
+  const unitCatalog = catalogCost / (real.monthlyInputM + real.monthlyOutputM);
+  check("197B Go Max 容量（$1,410 ÷ 目录价单位成本）", L("opendesign-max").segments.seg0CapacityM, 1410 / unitCatalog, 0.001);
+  check("197B Go Pro 容量（$780 ÷ 目录价单位成本）", L("opendesign-pro").segments.seg0CapacityM, 780 / unitCatalog, 0.001);
+  // OpenDesign Go Pro 常态月（不含 promo 无限）≈ $728
+  check("197B OpenDesign Go Pro 常态月 ≈ $728", L("opendesign-pro").monthlyUSD, 728, 0.005);
+  // promo 备注断言（不进排名）：首月 8 折 $80 + 7 天无限（7/30 月）+ 剩余 23/30 月用满 $780 → 溢出按 Flash 高峰价
+  const promoOverflow = ((23 / 30) * catalogCost - 780) * (L("opendesign-flash-peak").monthlyUSD / catalogCost);
+  check("197B Go Pro 含 7 天无限 promo 备注 ≈ $521（仅备注，不进排名）", 80 + promoOverflow, 521, 0.005);
+  assertBool("promo 价未泄漏进 lane 常态价", Math.abs(L("opendesign-pro").monthlyUSD - (80 + promoOverflow)) > 100);
+  assertBool("OpenDesign 套餐 lane 不含 promo 无限容量（seg0 = $额度÷目录价单位成本）",
+    lanesR.filter((l) => l.family === "opendesign-go").every((l) => l.segments.seg0CapacityM != null && l.segments.seg0CapacityM <= 1410 / unitCatalog + 0.01));
+  // 决定性条款原样进 lane 明细
+  assertBool("OpenDesign lane 明细含决定性条款原文（默认仅客户端生效）",
+    L("opendesign-pro").warnings.some((w) => w.includes("默认在 OpenDesign 客户端内生效")));
+
+  // OpenKodo：峰时未公布 → 全高峰保守 + 区间
+  check("197B OpenKodo 1017 钱包全高峰 = 目录价 $3,633.60", L("openkodo-payg-1017").monthlyUSD, 3633.6, 0.001);
+  assertBool("OpenKodo PAYG lane 标注峰时未公布 + 给标准时段区间",
+    L("openkodo-payg-1017").notes.some((n) => n.includes("峰时起止时段官方未公布")) && L("openkodo-payg-1017").notes.some((n) => n.includes("标准时段价") && n.includes("区间")));
+  // Pro 可承接 13.57B–27.13B tokens
+  const pro = L("openkodo-pro");
+  check("197B OpenKodo Pro 保守容量 13.57B", pro.capacityRangeM[0], 13566.3, 0.001);
+  check("197B OpenKodo Pro 乐观容量 27.13B", pro.capacityRangeM[1], 27132.6, 0.001);
+  assertBool("OpenKodo Pro 容量区间 = 250 积分 ÷ 1017 高峰/标准时段单位成本",
+    Math.abs(pro.capacityRangeM[0] - 250 / (L("openkodo-payg-1017").monthlyUSD / 197178)) < 1);
+  // Eco 积分倍率 1.92 进明细 + 对账提示
+  const okPlan = data.plans.find((p) => p.id === "openkodo-plans");
+  assertBool("OpenKodo 套餐含 Eco 积分倍率（≈1.92）", Math.abs((okPlan.ecoCreditMultiplier ?? 0) - 1.92) < 0.02, `实际 ${okPlan.ecoCreditMultiplier}`);
+  assertBool("OpenKodo lane 明细含 Eco 1.92× 与 X-OpenKodo-Credits-Used-Micros 对账提示",
+    pro.notes.some((n) => n.includes("1.92")) && pro.warnings.some((w) => w.includes("X-OpenKodo-Credits-Used-Micros")));
+  // Max 未开售：不进排名、不进瀑布
+  const max = L("openkodo-max");
+  assertBool("OpenKodo Max 标注未开售", max.unavailable === true && String(max.unavailableReason).includes("未开售"));
+  assertBool("未开售 lane 排在可售 lane 之后（不进排名）", lanesR[lanesR.length - 1].laneId === "openkodo-max", lanesR[lanesR.length - 1].laneId);
+  const { plans: plansR } = computePlans(data, real, defaultToggles, null, 20);
+  assertBool("未开售 lane 不进任何瀑布方案", !plansR.some((p) => p.allocation.some((a) => a.laneId === "openkodo-max")));
+  // 用途开关：两家未核实 → 只加备注，不硬出局
+  const batchLanes = computeLanes(data, real, { ...defaultToggles, purpose: "batch" });
+  assertBool("批量用途不硬出局 OpenKodo/OpenDesign（未核实，只加备注）",
+    batchLanes.filter((l) => l.providerId === "openkodo" || l.providerId === "opendesign").every((l) => !l.batchExcluded));
+  assertBool("两家 lane 均带批量用途未核实备注",
+    L("openkodo-pro").warnings.some((w) => w.includes("批量用途未核实")) && L("opendesign-pro").warnings.some((w) => w.includes("批量用途未核实")));
+  // 数据溯源齐全
+  const rows = data.rows.filter((r) => r.providerId === "openkodo" || r.providerId === "opendesign");
+  assertBool("两家 row 数 = 5（2 钱包 + 3 钱包）", rows.length === 5, rows.map((r) => r.rowId).join(","));
+  assertBool("两家 lane 的 source/fetchedAt/sourceUrl 齐全",
+    rows.every((r) => r.source && r.fetchedAt && r.sourceUrl), rows.filter((r) => !(r.source && r.fetchedAt && r.sourceUrl)).map((r) => r.rowId).join(","));
+  const planSrc = data.plans.filter((p) => p.id === "openkodo-plans" || p.id === "opendesign-go");
+  assertBool("两家套餐 sourceUrl/fetchedAt/tiersSource 齐全",
+    planSrc.every((p) => p.sourceUrl && p.fetchedAt && p.tiersSource), planSrc.map((p) => `${p.id}:${p.tiersSource}`).join(","));
+  // 1B 回归：两家 lane 全部出现在平铺列表
+  const lanes1B = computeLanes(data, preset1B, defaultToggles);
+  const newIds = ["openkodo-payg-1017", "openkodo-payg-eco", "openkodo-go", "openkodo-pro", "openkodo-max",
+    "opendesign-flash-peak", "opendesign-flash-offpeak", "opendesign-eco-wallet",
+    "opendesign-go", "opendesign-plus", "opendesign-pro", "opendesign-max"];
+  assertBool("1B 回归：12 条新 lane 全部出现在平铺列表", newIds.every((id) => lanes1B.some((l) => l.laneId === id)),
+    newIds.filter((id) => !lanes1B.some((l) => l.laneId === id)).join(","));
+  // 1B 基线不受影响（仍为 uncensored-fast）
+  const { baseline: b1 } = computePlans(data, preset1B, defaultToggles, null);
+  check("1B 基线仍为 $11.27（两家新 lane 不夺基线）", b1.totalCostUsd, 11.27, 0.01);
 }
 
 console.log(`\n=== ${pass} pass / ${fail} fail ===`);

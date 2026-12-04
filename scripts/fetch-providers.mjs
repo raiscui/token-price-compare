@@ -20,7 +20,11 @@ const OFFLINE = args.has("--offline");
 const VERBOSE = args.has("--verbose");
 // --only=openkodo,opendesign：只刷新指定源，其余源沿用 data/providers.json 既有数据（不引入无关上游漂移）
 const ONLY = (process.argv.slice(2).find((a) => a.startsWith("--only="))?.slice(7) ?? "").split(",").filter(Boolean);
+const ALL_SOURCES = ["opengateway", "crowllm", "deeprelay", "uncensoredlabs", "experiential", "opencode", "openkodo", "opendesign"];
 const want = (id) => ONLY.length === 0 || ONLY.includes(id);
+// 本次实际抓取的源（offline 模式下一个都没有）——未抓取的源一律沿用 data/providers.json 既有数据
+const FETCHED = new Set(OFFLINE ? [] : (ONLY.length ? ONLY : ALL_SOURCES));
+const PLAN_SOURCE = { "crowllm-subscription": "crowllm", "opencode-go": "opencode", "openkodo-plans": "openkodo", "opendesign-go": "opendesign" };
 
 const warnings = [];
 const log = (...a) => VERBOSE && console.log(...a);
@@ -803,14 +807,13 @@ async function main() {
 
   // plans: crowllm live plans replace manual tiers when available
   const plans = JSON.parse(JSON.stringify(seed.plans));
-  // 未抓取的源：沿用既有 providers.json 里的套餐对象（保留 api-live/html-live 标记与实时档位）
-  if (ONLY.length && existing?.plans) {
-    for (const p of plans) {
-      const src = { "crowllm-subscription": "crowllm", "opencode-go": "opencode", "openkodo-plans": "openkodo", "opendesign-go": "opendesign" }[p.id];
-      if (src && !want(src)) {
-        const prev = existing.plans.find((x) => x.id === p.id);
-        if (prev) Object.assign(p, JSON.parse(JSON.stringify(prev)));
-      }
+  // 未抓取的源（--only 定向刷新 / --offline）：沿用既有 providers.json 里的套餐对象，
+  // 保留 api-live/html-live 标记、实时档位与派生字段（如 OpenKodo 的 Eco 积分倍率）
+  for (const p of plans) {
+    const src = PLAN_SOURCE[p.id];
+    if (src && !FETCHED.has(src)) {
+      const prev = existing?.plans?.find((x) => x.id === p.id);
+      if (prev) Object.assign(p, JSON.parse(JSON.stringify(prev)));
     }
   }
   if (live.plansLive?.length) {
@@ -874,16 +877,16 @@ async function main() {
       odp.fetchedAt = live.odPlan.fetchedAt;
     }
   }
-  const promo = live.promo ?? (ONLY.length && !want("crowllm") ? existing?.crowllmPromo : null) ?? seed.crowllmPromo;
+  const promo = live.promo ?? (FETCHED.has("crowllm") ? null : existing?.crowllmPromo) ?? seed.crowllmPromo;
 
   const rows = [...merged.values()].sort((a, b) => {
     const order = ["deepseek-official", "bailian", "volcengine-ark", "siliconflow", "opengateway", "opencode", "openkodo", "opendesign", "deeprelay", "uncensoredlabs", "crowllm", "experiential"];
     return order.indexOf(a.providerId) - order.indexOf(b.providerId) || a.rowId.localeCompare(b.rowId);
   });
 
-  // 定向刷新时，保留未被刷新的源的历史告警（避免静默丢失）
-  if (ONLY.length && existing?.meta?.warnings?.length) {
-    const kept = existing.meta.warnings.filter((w) => ONLY.every((id) => !w.toLowerCase().includes(id.toLowerCase())));
+  // 未抓取的源：保留其历史告警（避免静默丢失）
+  if (existing?.meta?.warnings?.length) {
+    const kept = existing.meta.warnings.filter((w) => ALL_SOURCES.every((id) => !FETCHED.has(id) || !w.toLowerCase().includes(id)));
     for (const w of kept) if (!warnings.includes(w)) warnings.unshift(w);
   }
 

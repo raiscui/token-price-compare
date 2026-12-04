@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T05:23:14.920Z",
+  "generatedAt": "2026-12-04T05:25:07.252Z",
   "cnyPerUsd": 7.3,
   "cnySourceNote": "DATA-SPEC.md 约定汇率，仅用于人民币渠道换算对比",
   "providers": [
@@ -431,7 +431,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://openkodo.dev/api/public/models",
-      "fetchedAt": "2026-12-04T05:23:14.774Z"
+      "fetchedAt": "2026-12-04T05:25:05.735Z"
     },
     {
       "rowId": "openkodo-payg-eco",
@@ -467,7 +467,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://openkodo.dev/api/public/models",
-      "fetchedAt": "2026-12-04T05:23:14.774Z"
+      "fetchedAt": "2026-12-04T05:25:05.735Z"
     },
     {
       "rowId": "opendesign-eco-wallet",
@@ -493,7 +493,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://go.open-design.ai/zh/models/deepseek-v4-1-flash-eco/",
-      "fetchedAt": "2026-12-04T05:23:12.173Z"
+      "fetchedAt": "2026-12-04T05:25:04.534Z"
     },
     {
       "rowId": "opendesign-flash-offpeak",
@@ -519,7 +519,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://go.open-design.ai/zh/models/deepseek-v4-1-flash/",
-      "fetchedAt": "2026-12-04T05:23:12.173Z"
+      "fetchedAt": "2026-12-04T05:25:04.534Z"
     },
     {
       "rowId": "opendesign-flash-peak",
@@ -551,7 +551,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://go.open-design.ai/zh/models/deepseek-v4-1-flash/",
-      "fetchedAt": "2026-12-04T05:23:12.173Z"
+      "fetchedAt": "2026-12-04T05:25:04.534Z"
     },
     {
       "rowId": "deeprelay",
@@ -1292,7 +1292,7 @@
         "liveModelRequests": "API 实时返回（Go 档官网估算器示例）：1017 48309 请求/月、5h 12077；Eco 25163 请求/月、5h 6290 → Eco 每请求积分消耗为 1017 的 1.919843 倍"
       },
       "sourceUrl": "https://openkodo.dev/api/public/plans",
-      "fetchedAt": "2026-12-04T05:23:14.774Z",
+      "fetchedAt": "2026-12-04T05:25:05.735Z",
       "tiersSource": "api-live",
       "ecoCreditMultiplier": 1.919843
     },
@@ -1409,7 +1409,7 @@
         "campaignWindow": "页面实时声明活动期：2026-11-21T18:00:00+08:00 至 2026-12-05T00:00:00+08:00（data-campaign-start-at/end-at）；活动权益不建模为免费容量"
       },
       "sourceUrl": "https://open-design.ai/zh/pricing/",
-      "fetchedAt": "2026-12-04T05:23:12.173Z",
+      "fetchedAt": "2026-12-04T05:25:04.534Z",
       "tiersSource": "html-live"
     }
   ],

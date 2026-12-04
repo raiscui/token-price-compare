@@ -6,7 +6,7 @@
 // 用法：node scripts/fetch-providers.mjs [--offline-ok] [--offline] [--verbose]
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -568,6 +568,8 @@ async function fetchOpenKodo() {
 // 定价页在活动期由 JS 把 <template id="bf-pricing-content"> 换进定价区；解析器同时兼容两种 DOM：
 // 优先解析常规卡片（data-tier + data-regular-price + data-total-credits + concurrency-count），找不到时回退到 template 内卡片。
 const OD_TIERS = ["go", "plus", "pro", "max"];
+// DATA-SPEC §13（2026-12-04 黑五活动期核价）记录的年付首年价：Go/Plus 7 折、Pro 6 折、Max 5 折
+const OD_YEARLY_SPEC = { go: 84, plus: 168, pro: 720, max: 1200 };
 
 function parseDpuCells(chunk) {
   const vals = [...chunk.matchAll(/data-usage-value="([a-z]+)"[^>]*>\s*([^<]*)/g)].map((m) => [m[1], m[2].trim()]);
@@ -600,10 +602,13 @@ function parseOpenDesignPricing(html) {
       const concurrency = card.match(/class="concurrency-count"[^>]*>\s*([\d,]+)/)?.[1];
       const coding = txt.match(/Coding Plan[^$]{0,12}\$(\d[\d,]*)/)?.[1];
       const flagship = txt.match(/旗舰模型[^$]{0,6}\$(\d[\d,]*)/)?.[1];
+      // 促销派生字段：首年总价（常规卡「按年计费 · $84/年」/ 黑五卡「首年 $84」）
+      const yearlyFirst = txt.match(/(?:按年计费\s*[·•]\s*|首年\s*)\$(\d[\d,]*)/)?.[1];
       if (!regularPrice || !totalCredits) continue;
       out[tier] = {
         monthlyFee: Number(regularPrice),
         introMonthlyFee: introPrice ? Number(introPrice) : null,
+        yearlyFirstYear: yearlyFirst ? Number(yearlyFirst.replace(/,/g, "")) : null,
         totalCreditsUsd: Number(totalCredits),
         codingCreditsUsd: coding ? Number(coding.replace(/,/g, "")) : null,
         flagshipCreditsUsd: flagship ? Number(flagship.replace(/,/g, "")) : null,
@@ -654,6 +659,12 @@ async function fetchOpenDesign() {
     const { cards, modelCaps, campaign, variant } = parseOpenDesignPricing(html);
     planLive = { cards, modelCaps, campaign, variant, fetchedAt: now, sourceUrl: "https://open-design.ai/zh/pricing/" };
     if (variant === "bf-template") warn("opendesign 定价页常规卡片缺失，已回退解析黑五 template DOM（并发数等字段沿用人工核实值）");
+    for (const [tier, specYearly] of Object.entries(OD_YEARLY_SPEC)) {
+      const liveYearly = cards[tier]?.yearlyFirstYear;
+      if (liveYearly != null && liveYearly !== specYearly) {
+        warn(`opendesign ${tier} 年付首年价实时值 $${liveYearly}/年 与 DATA-SPEC §13 的 $${specYearly}/年 不一致——§13 记录的是黑五活动期折扣（Go/Plus 7 折、Pro 6 折、Max 5 折），常规版页面为统一 7 折；该字段仅作 promo 备注，不参与任何 lane 与断言（以实时值为准，请人工复核）`);
+      }
+    }
     if (campaign.hasTemplate && campaign.bfActive) {
       log("opendesign 页面处于活动期（template + data-bf-active=1），已按常规价解析");
     }
@@ -748,6 +759,39 @@ async function fetchOpenDesign() {
 }
 
 // ---------- merge ----------
+// 促销派生字段（历史缺陷模式：过期促销价残留，见第三轮百炼 Token Plan 新客价）
+// 抓取源未提供时必须**清空**，而不是保留 seed 旧值——否则活动结束后套餐表会一直挂着过期促销价。
+export const OPENDESIGN_PROMO_FIELDS = ["introMonthlyFee", "yearlyFirstYear"];
+
+export function applyOpenDesignLive(plan, live) {
+  for (const tier of plan.tiers) {
+    const c = live.cards?.[tier.id];
+    // 促销字段：无条件覆盖（含 null）——源没给就是没有
+    for (const f of OPENDESIGN_PROMO_FIELDS) tier[f] = c?.[f] ?? null;
+    if (!c) continue;
+    tier.monthlyFee = c.monthlyFee;
+    tier.totalCreditsUsd = c.totalCreditsUsd;
+    if (c.codingCreditsUsd != null) tier.codingCreditsUsd = c.codingCreditsUsd;
+    if (c.flagshipCreditsUsd != null) tier.flagshipCreditsUsd = c.flagshipCreditsUsd;
+    if (c.concurrency != null) tier.concurrency = c.concurrency;
+  }
+  const caps = live.modelCaps ?? {};
+  if (caps.flash && caps.eco) {
+    plan.modelCapsUsd = { ...(plan.modelCapsUsd ?? {}), flash: caps.flash, eco: caps.eco };
+  }
+  // campaign 派生字段：页面不再声明活动期时必须删除（不能留旧的活动窗口）
+  if (plan.rules && "campaignWindow" in plan.rules) delete plan.rules.campaignWindow;
+  if (live.campaign?.startAt && live.campaign?.endAt) {
+    plan.rules = {
+      ...plan.rules,
+      campaignWindow: `页面实时声明活动期：${live.campaign.startAt} 至 ${live.campaign.endAt}（data-campaign-start-at/end-at）；活动权益不建模为免费容量`,
+    };
+  }
+  plan.tiersSource = live.variant === "bf-template" ? "html-live(bf-template)" : "html-live";
+  if (live.fetchedAt) plan.fetchedAt = live.fetchedAt;
+  return plan;
+}
+
 async function main() {
   const existing = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : null;
   const seed = SEED.manual;
@@ -819,11 +863,18 @@ async function main() {
 
   // plans: crowllm live plans replace manual tiers when available
   const plans = JSON.parse(JSON.stringify(seed.plans));
-  // 未抓取的源（--only 定向刷新 / --offline）：沿用既有 providers.json 里的套餐对象，
-  // 保留 api-live/html-live 标记、实时档位与派生字段（如 OpenKodo 的 Eco 积分倍率）
+  // 未抓到实时数据的源（--only 未包含 / --offline / **本次抓取失败**）：沿用既有 providers.json 里的套餐对象，
+  // 保留 api-live/html-live 标记、实时档位与派生字段（如 OpenKodo 的 Eco 积分倍率、OpenDesign 的活动窗口）
+  const hasLive = {
+    "crowllm-subscription": () => !!live.plansLive?.length,
+    "opencode-go": () => !!live.ocGo,
+    "openkodo-plans": () => !!live.okPlan?.tiers?.length,
+    "opendesign-go": () => !!live.odPlan?.cards,
+  };
   for (const p of plans) {
     const src = PLAN_SOURCE[p.id];
-    if (src && !FETCHED.has(src)) {
+    const liveOk = hasLive[p.id] ? hasLive[p.id]() : false;
+    if (src && !(FETCHED.has(src) && liveOk)) {
       const prev = existing?.plans?.find((x) => x.id === p.id);
       if (prev) Object.assign(p, JSON.parse(JSON.stringify(prev)));
     }
@@ -863,30 +914,11 @@ async function main() {
   if (live.odPlan?.cards) {
     const odp = plans.find((p) => p.id === "opendesign-go");
     if (odp) {
-      for (const tier of odp.tiers) {
-        const c = live.odPlan.cards[tier.id];
-        if (!c) continue;
-        tier.monthlyFee = c.monthlyFee;
-        if (c.introMonthlyFee != null) tier.introMonthlyFee = c.introMonthlyFee;
-        tier.totalCreditsUsd = c.totalCreditsUsd;
-        if (c.codingCreditsUsd != null) tier.codingCreditsUsd = c.codingCreditsUsd;
-        if (c.flagshipCreditsUsd != null) tier.flagshipCreditsUsd = c.flagshipCreditsUsd;
-        if (c.concurrency != null) tier.concurrency = c.concurrency;
-      }
+      applyOpenDesignLive(odp, live.odPlan);
       const caps = live.odPlan.modelCaps ?? {};
-      if (caps.flash && caps.eco) {
-        odp.modelCapsUsd = { ...(odp.modelCapsUsd ?? {}), flash: caps.flash, eco: caps.eco };
-      } else {
+      if (!(caps.flash && caps.eco)) {
         warn("opendesign 每模型月度使用额度表（dpu）未解析到 flash/eco——沿用人工核实值");
       }
-      if (live.odPlan.campaign?.startAt && live.odPlan.campaign?.endAt) {
-        odp.rules = {
-          ...odp.rules,
-          campaignWindow: `页面实时声明活动期：${live.odPlan.campaign.startAt} 至 ${live.odPlan.campaign.endAt}（data-campaign-start-at/end-at）；活动权益不建模为免费容量`,
-        };
-      }
-      odp.tiersSource = live.odPlan.variant === "bf-template" ? "html-live(bf-template)" : "html-live";
-      odp.fetchedAt = live.odPlan.fetchedAt;
     }
   }
   const promo = live.promo ?? (FETCHED.has("crowllm") ? null : existing?.crowllmPromo) ?? seed.crowllmPromo;
@@ -959,4 +991,6 @@ function fallbackRows() {
   };
 }
 
-main().catch((e) => { console.error("[fatal]", e); process.exit(2); });
+// 仅在作为入口执行时跑 main（verify-calc 会 import 本模块的纯函数做促销字段断言）
+const isEntry = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isEntry) main().catch((e) => { console.error("[fatal]", e); process.exit(2); });

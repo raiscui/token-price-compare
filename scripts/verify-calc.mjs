@@ -413,6 +413,53 @@ const preset1B = mk(1), preset10B = mk(10), preset100B = mk(100), preset200B = m
   check("CrowLLM 折扣渠道输入价 = 官方 $0.30 的 1/200", 0.3 / row.pricing.input, 200, 0.001);
 }
 
+// ============ K. 促销派生字段防御（历史缺陷模式：过期促销价残留）============
+{
+  const { applyOpenDesignLive, OPENDESIGN_PROMO_FIELDS } = await import("../scripts/fetch-providers.mjs");
+  const basePlan = JSON.parse(JSON.stringify(data.plans.find((p) => p.id === "opendesign-go")));
+
+  // ① 源未提供 promo 字段时，套餐对象的对应字段必须为 null（不得保留 seed 旧值）
+  const noPromo = JSON.parse(JSON.stringify(basePlan));
+  applyOpenDesignLive(noPromo, {
+    cards: Object.fromEntries(["go", "plus", "pro", "max"].map((t) => [t, {
+      monthlyFee: basePlan.tiers.find((x) => x.id === t).monthlyFee,
+      introMonthlyFee: null, yearlyFirstYear: null,
+      totalCreditsUsd: basePlan.tiers.find((x) => x.id === t).totalCreditsUsd,
+      codingCreditsUsd: null, flagshipCreditsUsd: null, concurrency: null,
+    }])),
+    campaign: { startAt: null, endAt: null }, variant: "regular", fetchedAt: "2026-12-05T00:00:00Z",
+  });
+  assertBool("源未提供 promo 字段时，套餐对象对应字段必须为 null",
+    noPromo.tiers.every((t) => OPENDESIGN_PROMO_FIELDS.every((f) => t[f] === null)),
+    noPromo.tiers.map((t) => `${t.id}:${OPENDESIGN_PROMO_FIELDS.map((f) => `${f}=${t[f]}`).join("/")}`).join(" "));
+  assertBool("源未声明活动期时，campaign 派生字段必须被删除", !("campaignWindow" in noPromo.rules), Object.keys(noPromo.rules).join(","));
+  // 反向：源提供时必须写入
+  const withPromo = JSON.parse(JSON.stringify(basePlan));
+  applyOpenDesignLive(withPromo, {
+    cards: Object.fromEntries(["go", "plus", "pro", "max"].map((t) => [t, {
+      monthlyFee: 10, introMonthlyFee: 8, yearlyFirstYear: 84, totalCreditsUsd: 220, codingCreditsUsd: 220, flagshipCreditsUsd: 0, concurrency: 10,
+    }])),
+    campaign: { startAt: "2026-11-21T18:00:00+08:00", endAt: "2026-12-05T00:00:00+08:00" }, variant: "regular", fetchedAt: "2026-12-05T00:00:00Z",
+  });
+  assertBool("源提供 promo 字段时正常写入", withPromo.tiers.every((t) => t.introMonthlyFee === 8 && t.yearlyFirstYear === 84) && "campaignWindow" in withPromo.rules);
+
+  // ② 任何 lane 的常态价字段里不得出现 promo / 首月 / 首年价
+  const promoPrices = new Set();
+  for (const p of data.plans) for (const t of p.tiers) {
+    for (const f of ["introMonthlyFee", "yearlyFirstYear"]) if (typeof t[f] === "number") promoPrices.add(t[f]);
+  }
+  const lanesAll = computeLanes(data, preset1B, defaultToggles);
+  const fixedFees = lanesAll.filter((l) => l.segments.fixedFeeUsd > 0).map((l) => l.segments.fixedFeeUsd);
+  const leaked = fixedFees.filter((f) => promoPrices.has(f));
+  assertBool("任何 lane 的固定月费都不等于 promo 价（首月/首年）", leaked.length === 0, leaked.join(",") || `promo 价集合 ${[...promoPrices].join("/")}`);
+  const odPlan = data.plans.find((p) => p.id === "opendesign-go");
+  assertBool("OpenDesign 套餐 lane 的固定月费 = 标准月价（未用首月 promo 价）",
+    lanesAll.filter((l) => l.family === "opendesign-go").every((l) => {
+      const tierId = l.laneId.split("-")[1];
+      return l.segments.fixedFeeUsd === odPlan.tiers.find((t) => t.id === tierId).monthlyFee;
+    }));
+}
+
 console.log(`\n=== ${pass} pass / ${fail} fail ===`);
 if (fail > 0) {
   console.log("失败项:");

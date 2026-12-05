@@ -1,8 +1,9 @@
 {
-  "generatedAt": "2026-12-04T05:47:14.752Z",
+  "generatedAt": "2026-12-05T11:43:34.424Z",
   "warnings": [
+    "openkodo Eco 套餐积分倍率实时值 0.800003× 与 DATA-SPEC §12 的 1.92× 不一致（以实时值为准）",
     "crowllm pricing 未找到 deepseek-v4.1-flash-1017:free"
   ],
   "rowsCount": 22,
-  "liveRowsCount": 3
+  "liveRowsCount": 13
 }

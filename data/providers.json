@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T16:20:44.535Z",
+  "generatedAt": "2026-12-10T17:56:50.697Z",
   "cnyPerUsd": 7.3,
   "cnySourceNote": "DATA-SPEC.md 约定汇率，仅用于人民币渠道换算对比",
   "providers": [
@@ -313,7 +313,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://apis.opengateway.ai/v1/models",
-      "fetchedAt": "2026-12-09T16:20:44.080Z"
+      "fetchedAt": "2026-12-10T17:56:50.404Z"
     },
     {
       "rowId": "opengateway-ultrafast",
@@ -329,15 +329,15 @@
           "cachedInput": 0.0018,
           "output": 0.36,
           "discountPercent": 70,
-          "until": "2026-12-10T01:00:00Z"
+          "until": "2026-12-11T01:00:00Z"
         },
         "next": {
           "input": 0.21,
           "cachedInput": 0.0042,
           "output": 0.84,
           "discountPercent": 30,
-          "at": "2026-12-10T01:00:00Z",
-          "until": "2026-12-10T04:00:00Z"
+          "at": "2026-12-11T01:00:00Z",
+          "until": "2026-12-11T04:00:00Z"
         },
         "schedule": {
           "off70": {
@@ -369,7 +369,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://apis.opengateway.ai/v1/models",
-      "fetchedAt": "2026-12-09T16:20:44.080Z"
+      "fetchedAt": "2026-12-10T17:56:50.404Z"
     },
     {
       "rowId": "opencode-payg",
@@ -396,7 +396,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://console.opencode.ai/models",
-      "fetchedAt": "2026-12-09T16:20:43.495Z"
+      "fetchedAt": "2026-12-10T17:56:49.720Z"
     },
     {
       "rowId": "openkodo-payg-1017",
@@ -431,7 +431,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://openkodo.dev/api/public/models",
-      "fetchedAt": "2026-12-09T16:20:44.418Z"
+      "fetchedAt": "2026-12-10T17:56:50.155Z"
     },
     {
       "rowId": "openkodo-payg-eco",
@@ -467,7 +467,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://openkodo.dev/api/public/models",
-      "fetchedAt": "2026-12-09T16:20:44.418Z"
+      "fetchedAt": "2026-12-10T17:56:50.155Z"
     },
     {
       "rowId": "opendesign-eco-wallet",
@@ -493,7 +493,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://go.open-design.ai/zh/models/deepseek-v4-1-flash-eco/",
-      "fetchedAt": "2026-12-09T16:20:43.381Z"
+      "fetchedAt": "2026-12-10T17:56:49.528Z"
     },
     {
       "rowId": "opendesign-flash-offpeak",
@@ -519,7 +519,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://go.open-design.ai/zh/models/deepseek-v4-1-flash/",
-      "fetchedAt": "2026-12-09T16:20:43.381Z"
+      "fetchedAt": "2026-12-10T17:56:49.528Z"
     },
     {
       "rowId": "opendesign-flash-peak",
@@ -551,7 +551,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://go.open-design.ai/zh/models/deepseek-v4-1-flash/",
-      "fetchedAt": "2026-12-09T16:20:43.381Z"
+      "fetchedAt": "2026-12-10T17:56:49.528Z"
     },
     {
       "rowId": "deeprelay",
@@ -596,7 +596,7 @@
       "warnings": [],
       "source": "html",
       "sourceUrl": "https://deeprelay.ai/models/deeprelay/deepseek-v4.1-flash",
-      "fetchedAt": "2026-12-09T16:20:43.493Z"
+      "fetchedAt": "2026-12-10T17:56:49.655Z"
     },
     {
       "rowId": "deeprelay-fast",
@@ -677,7 +677,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://uncensoredlabs.dev/models/deepseek-v4.1-flash-fast",
-      "fetchedAt": "2026-12-09T16:20:44.204Z"
+      "fetchedAt": "2026-12-10T17:56:50.268Z"
     },
     {
       "rowId": "uncensored-standard",
@@ -708,32 +708,32 @@
       "currency": "USD",
       "pricing": {
         "kind": "constant",
-        "input": 0.05,
-        "cachedInput": 0.00054,
-        "output": 0.02
+        "input": 0.09,
+        "cachedInput": 0.0024,
+        "output": 0.19
       },
       "pricingNote": "付费模型挂在 enable_groups:[\"pro\"]，需订阅进 pro group 才能调",
       "enableGroups": [
         "pro"
       ],
       "perf": {
-        "tps": 36.32,
-        "ttftSec": 11.048,
-        "successRate": 100,
-        "latencySec": 27.68,
-        "requestCount24h": 169511,
+        "tps": 37.65,
+        "ttftSec": 18.061,
+        "successRate": 99.93,
+        "latencySec": 91.267,
+        "requestCount24h": 122118,
         "source": "crowllm /api/perf-metrics/summary（24h）",
-        "measuredAt": "2026-12-09"
+        "measuredAt": "2026-12-10"
       },
       "notes": [],
       "warnings": [
-        "延迟高（avg latency ~27.68s、TTFT ~11.048s）成功率 ~100%",
+        "延迟高（avg latency ~91.267s、TTFT ~18.061s）成功率 ~99.93%",
         "⚠️ 价格结构不稳定：2026-12-04 上游 completion_ratio 单日 4→60（输出价 $0.006→$0.09/M，15 倍跳变）——价格随时可能重置；订阅/预算规划不要以此为基准",
-        "价格远低于成本线：输入 $0.05/M = 官方 $0.30/M 的 1/6；权重真实性未经第三方核验"
+        "价格远低于成本线：输入 $0.09/M = 官方 $0.30/M 的 1/3；权重真实性未经第三方核验"
       ],
       "source": "api",
       "sourceUrl": "https://crowllm.com/api/pricing",
-      "fetchedAt": "2026-12-09T16:20:43.840Z"
+      "fetchedAt": "2026-12-10T17:56:50.462Z"
     },
     {
       "fetchedAt": "2026-12-03T01:00:00Z",
@@ -779,19 +779,19 @@
         "pro"
       ],
       "perf": {
-        "tps": 68.73,
-        "ttftSec": 4.905,
-        "successRate": 95.36,
-        "latencySec": 7.79,
-        "requestCount24h": 598,
+        "tps": 71.22,
+        "ttftSec": 12.679,
+        "successRate": 99.61,
+        "latencySec": 21.003,
+        "requestCount24h": 3009,
         "source": "crowllm /api/perf-metrics/summary（24h）",
-        "measuredAt": "2026-12-09"
+        "measuredAt": "2026-12-10"
       },
       "notes": [],
       "warnings": [],
       "source": "api",
       "sourceUrl": "https://crowllm.com/api/pricing",
-      "fetchedAt": "2026-12-09T16:20:43.840Z"
+      "fetchedAt": "2026-12-10T17:56:50.462Z"
     },
     {
       "rowId": "experiential",
@@ -813,7 +813,7 @@
           "input": 0.38,
           "output": 1.5,
           "uptime": 99.9,
-          "tps": 214,
+          "tps": 204,
           "ttftMs": 926
         },
         {
@@ -822,17 +822,17 @@
           "input": 0.3,
           "output": 1.2,
           "uptime": 99.9,
-          "tps": 349,
-          "ttftMs": 491
+          "tps": 316,
+          "ttftMs": 568
         },
         {
           "rank": 3,
           "provider": "reka via Experiential Cloud",
           "input": 0.15,
           "output": 0.6,
-          "uptime": 99.9,
-          "tps": 93.5,
-          "ttftMs": 1130
+          "uptime": 99.7,
+          "tps": 4411,
+          "ttftMs": 1510
         }
       ],
       "perf": {
@@ -853,7 +853,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://platform.experientiallabs.ai/models/deepseek-v4.1-flash-1017",
-      "fetchedAt": "2026-12-06T11:41:27.877Z"
+      "fetchedAt": "2026-12-10T17:56:50.020Z"
     }
   ],
   "plans": [
@@ -1306,7 +1306,7 @@
         "liveModelRequests": "API 实时返回（Go 档官网估算器示例）：1017 48000 请求/月、5h 12000；Eco 48000 请求/月、5h 12000 → Eco 每请求积分消耗为 1017 的 1 倍"
       },
       "sourceUrl": "https://openkodo.dev/api/public/plans",
-      "fetchedAt": "2026-12-09T16:20:44.418Z",
+      "fetchedAt": "2026-12-10T17:56:50.155Z",
       "tiersSource": "api-live",
       "ecoCreditMultiplier": 1
     },
@@ -1427,7 +1427,7 @@
         "unverified": "闲时起止时段页面未公布；是否限制自动化批量用途未核实（本站只加备注，不做硬出局）"
       },
       "sourceUrl": "https://open-design.ai/zh/pricing/",
-      "fetchedAt": "2026-12-09T16:20:43.381Z",
+      "fetchedAt": "2026-12-10T17:56:49.528Z",
       "tiersSource": "html-live"
     }
   ],
@@ -1499,15 +1499,14 @@
       "opendesign": "auto-html"
     },
     "warnings": [
-      "crowllm pricing 未找到 deepseek-v4.1-flash-1017:free",
-      "experiential HTML 解析失败：瀑布路由价格锚点未命中（页面结构可能变了）（保留既有数据）",
       "openkodo deepseek-v4.1-flash-economy 标准时段 input 实时值 $0.15 与 DATA-SPEC §12 快照 $0.12 不一致（以实时值为准，请人工复核）",
       "openkodo deepseek-v4.1-flash-economy 高峰 input 实时值 $0.3 与 DATA-SPEC §12 快照 $0.24 不一致（以实时值为准，请人工复核）",
       "openkodo deepseek-v4.1-flash-economy 标准时段 cachedInput 实时值 $0.003 与 DATA-SPEC §12 快照 $0.0024 不一致（以实时值为准，请人工复核）",
       "openkodo deepseek-v4.1-flash-economy 高峰 cachedInput 实时值 $0.006 与 DATA-SPEC §12 快照 $0.0048 不一致（以实时值为准，请人工复核）",
       "openkodo deepseek-v4.1-flash-economy 标准时段 output 实时值 $0.6 与 DATA-SPEC §12 快照 $0.48 不一致（以实时值为准，请人工复核）",
       "openkodo deepseek-v4.1-flash-economy 高峰 output 实时值 $1.2 与 DATA-SPEC §12 快照 $0.96 不一致（以实时值为准，请人工复核）",
-      "openkodo Eco 套餐积分倍率实时值 1× 与 DATA-SPEC §12 的 1.92× 不一致（以实时值为准）"
+      "openkodo Eco 套餐积分倍率实时值 1× 与 DATA-SPEC §12 的 1.92× 不一致（以实时值为准）",
+      "crowllm pricing 未找到 deepseek-v4.1-flash-1017:free"
     ]
   }
 }

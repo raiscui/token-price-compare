@@ -1,15 +1,16 @@
 {
-  "generatedAt": "2026-12-10T17:56:50.697Z",
+  "generatedAt": "2026-12-11T19:18:09.326Z",
   "warnings": [
+    "crowllm pricing 未找到 deepseek-ai/deepseek-v4.1-flash-1017",
+    "crowllm pricing 未找到 deepseek-v4.1-flash-1017:free",
     "openkodo deepseek-v4.1-flash-economy 标准时段 input 实时值 $0.15 与 DATA-SPEC §12 快照 $0.12 不一致（以实时值为准，请人工复核）",
     "openkodo deepseek-v4.1-flash-economy 高峰 input 实时值 $0.3 与 DATA-SPEC §12 快照 $0.24 不一致（以实时值为准，请人工复核）",
     "openkodo deepseek-v4.1-flash-economy 标准时段 cachedInput 实时值 $0.003 与 DATA-SPEC §12 快照 $0.0024 不一致（以实时值为准，请人工复核）",
     "openkodo deepseek-v4.1-flash-economy 高峰 cachedInput 实时值 $0.006 与 DATA-SPEC §12 快照 $0.0048 不一致（以实时值为准，请人工复核）",
     "openkodo deepseek-v4.1-flash-economy 标准时段 output 实时值 $0.6 与 DATA-SPEC §12 快照 $0.48 不一致（以实时值为准，请人工复核）",
     "openkodo deepseek-v4.1-flash-economy 高峰 output 实时值 $1.2 与 DATA-SPEC §12 快照 $0.96 不一致（以实时值为准，请人工复核）",
-    "openkodo Eco 套餐积分倍率实时值 1× 与 DATA-SPEC §12 的 1.92× 不一致（以实时值为准）",
-    "crowllm pricing 未找到 deepseek-v4.1-flash-1017:free"
+    "openkodo Eco 套餐积分倍率实时值 1× 与 DATA-SPEC §12 的 1.92× 不一致（以实时值为准）"
   ],
   "rowsCount": 22,
-  "liveRowsCount": 13
+  "liveRowsCount": 12
 }

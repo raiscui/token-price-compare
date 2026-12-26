@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T10:09:41.875Z",
+  "generatedAt": "2026-12-26T09:40:33.771Z",
   "warnings": [
     "opencode models HTML 解析失败：models 页价格锚点未命中（页面结构可能变了）（保留既有数据）",
     "openkodo deepseek-v4.1-flash-economy 标准时段 input 实时值 $0.15 与 DATA-SPEC §12 快照 $0.12 不一致（以实时值为准，请人工复核）",

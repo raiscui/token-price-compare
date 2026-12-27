@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T09:40:33.771Z",
+  "generatedAt": "2026-12-27T10:00:27.979Z",
   "cnyPerUsd": 7.3,
   "cnySourceNote": "DATA-SPEC.md 约定汇率，仅用于人民币渠道换算对比",
   "providers": [
@@ -313,7 +313,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://apis.opengateway.ai/v1/models",
-      "fetchedAt": "2026-12-26T09:40:33.344Z"
+      "fetchedAt": "2026-12-27T10:00:27.815Z"
     },
     {
       "rowId": "opengateway-ultrafast",
@@ -369,7 +369,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://apis.opengateway.ai/v1/models",
-      "fetchedAt": "2026-12-26T09:40:33.344Z"
+      "fetchedAt": "2026-12-27T10:00:27.815Z"
     },
     {
       "rowId": "opencode-payg",
@@ -431,7 +431,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://openkodo.dev/api/public/models",
-      "fetchedAt": "2026-12-26T09:40:32.793Z"
+      "fetchedAt": "2026-12-27T10:00:27.555Z"
     },
     {
       "rowId": "openkodo-payg-eco",
@@ -467,7 +467,7 @@
       ],
       "source": "api",
       "sourceUrl": "https://openkodo.dev/api/public/models",
-      "fetchedAt": "2026-12-26T09:40:32.793Z"
+      "fetchedAt": "2026-12-27T10:00:27.555Z"
     },
     {
       "rowId": "opendesign-eco-wallet",
@@ -493,7 +493,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://go.open-design.ai/zh/models/deepseek-v4-1-flash-eco/",
-      "fetchedAt": "2026-12-26T09:40:32.507Z"
+      "fetchedAt": "2026-12-27T10:00:27.020Z"
     },
     {
       "rowId": "opendesign-flash-offpeak",
@@ -519,7 +519,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://go.open-design.ai/zh/models/deepseek-v4-1-flash/",
-      "fetchedAt": "2026-12-26T09:40:32.507Z"
+      "fetchedAt": "2026-12-27T10:00:27.020Z"
     },
     {
       "rowId": "opendesign-flash-peak",
@@ -551,7 +551,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://go.open-design.ai/zh/models/deepseek-v4-1-flash/",
-      "fetchedAt": "2026-12-26T09:40:32.507Z"
+      "fetchedAt": "2026-12-27T10:00:27.020Z"
     },
     {
       "rowId": "deeprelay",
@@ -596,7 +596,7 @@
       "warnings": [],
       "source": "html",
       "sourceUrl": "https://deeprelay.ai/models/deeprelay/deepseek-v4.1-flash",
-      "fetchedAt": "2026-12-26T09:40:32.773Z"
+      "fetchedAt": "2026-12-27T10:00:27.358Z"
     },
     {
       "rowId": "deeprelay-fast",
@@ -779,19 +779,19 @@
         "pro"
       ],
       "perf": {
-        "tps": 47.74,
-        "ttftSec": 18.551,
-        "successRate": 91.26,
-        "latencySec": 26.863,
-        "requestCount24h": 1597,
+        "tps": 64.41,
+        "ttftSec": 9.59,
+        "successRate": 98.64,
+        "latencySec": 21.691,
+        "requestCount24h": 1698,
         "source": "crowllm /api/perf-metrics/summary（24h）",
-        "measuredAt": "2026-12-26"
+        "measuredAt": "2026-12-27"
       },
       "notes": [],
       "warnings": [],
       "source": "api",
       "sourceUrl": "https://crowllm.com/api/pricing",
-      "fetchedAt": "2026-12-26T09:40:32.894Z"
+      "fetchedAt": "2026-12-27T10:00:27.818Z"
     },
     {
       "rowId": "experiential",
@@ -822,7 +822,7 @@
           "input": 0.3,
           "output": 1.2,
           "uptime": 99.9,
-          "tps": 168,
+          "tps": 160,
           "ttftMs": 725
         },
         {
@@ -831,8 +831,8 @@
           "input": 0.38,
           "output": 1.5,
           "uptime": 99.7,
-          "tps": 236,
-          "ttftMs": 972
+          "tps": 225,
+          "ttftMs": 1020
         }
       ],
       "perf": {
@@ -853,7 +853,7 @@
       ],
       "source": "html",
       "sourceUrl": "https://platform.experientiallabs.ai/models/deepseek-v4.1-flash-1017",
-      "fetchedAt": "2026-12-26T09:40:33.112Z"
+      "fetchedAt": "2026-12-27T10:00:27.960Z"
     }
   ],
   "plans": [
@@ -1244,27 +1244,14 @@
         {
           "id": "lite",
           "name": "Lite",
-          "monthlyFee": 4.99,
-          "annualFee": 49.9,
-          "creditsPerMonth": 60,
-          "creditsPer7d": 18,
-          "creditsPer5h": 9,
+          "monthlyFee": 4.9,
+          "annualFee": 49,
+          "creditsPerMonth": 40,
+          "creditsPer7d": 10,
+          "creditsPer5h": 4,
           "rpm": 60,
           "concurrency": 3,
           "apiKeys": 5,
-          "comingSoon": false
-        },
-        {
-          "id": "go",
-          "name": "Go",
-          "monthlyFee": 9.9,
-          "annualFee": 99,
-          "creditsPerMonth": 120,
-          "creditsPer7d": 36,
-          "creditsPer5h": 18,
-          "rpm": 150,
-          "concurrency": 6,
-          "apiKeys": 10,
           "comingSoon": false
         },
         {
@@ -1272,9 +1259,9 @@
           "name": "Pro",
           "monthlyFee": 19.9,
           "annualFee": 199,
-          "creditsPerMonth": 250,
-          "creditsPer7d": 75,
-          "creditsPer5h": 37.5,
+          "creditsPerMonth": 200,
+          "creditsPer7d": 50,
+          "creditsPer5h": 20,
           "rpm": 300,
           "concurrency": 12,
           "apiKeys": 20,
@@ -1290,12 +1277,11 @@
         "peak": "钱包高峰三项均翻倍；峰时起止时段官方未公布——计算器按保守口径（全高峰）计费并给出区间",
         "access": "Go 可用 1017 与 Flash Eco；Pro 增加 Claude Opus 5.5 / Sonnet 5.5 与优先路由；新人和邀请优惠与续费分开核算",
         "unverified": "未核实任何档位的未缓存输入 TPM 保证；是否限制自动化批量用途未核实（本站只加备注，不做硬出局）",
-        "liveModelRequests": "API 实时返回（Go 档官网估算器示例）：1017 57000 请求/月、5h 8600；Eco 9600 请求/月、5h 8600 → Eco 每请求积分消耗为 1017 的 5.9375 倍"
+        "liveModelRequests": "API 实时返回（Go 档官网估算器示例）：1017 ? 请求/月、5h ?；Eco ? 请求/月、5h ? → Eco 每请求积分消耗为 1017 的 ? 倍"
       },
       "sourceUrl": "https://openkodo.dev/api/public/plans",
-      "fetchedAt": "2026-12-26T09:40:32.793Z",
-      "tiersSource": "api-live",
-      "ecoCreditMultiplier": 5.9375
+      "fetchedAt": "2026-12-27T10:00:27.555Z",
+      "tiersSource": "api-live"
     },
     {
       "id": "opendesign-go",
@@ -1414,7 +1400,7 @@
         "unverified": "闲时起止时段页面未公布；是否限制自动化批量用途未核实（本站只加备注，不做硬出局）"
       },
       "sourceUrl": "https://open-design.ai/zh/pricing/",
-      "fetchedAt": "2026-12-26T09:40:32.507Z",
+      "fetchedAt": "2026-12-27T10:00:27.020Z",
       "tiersSource": "html-live"
     }
   ],
@@ -1487,17 +1473,16 @@
     },
     "warnings": [
       "opencode models HTML 解析失败：models 页价格锚点未命中（页面结构可能变了）（保留既有数据）",
+      "uncensoredlabs HTML 解析失败：JSON-LD 价格未命中（页面结构可能变了）（保留既有数据）",
+      "opencode go HTML 解析失败：go 页限额锚点未命中（页面结构可能变了）（套餐档位沿用 seed）",
       "openkodo deepseek-v4.1-flash-economy 标准时段 input 实时值 $0.15 与 DATA-SPEC §12 快照 $0.12 不一致（以实时值为准，请人工复核）",
       "openkodo deepseek-v4.1-flash-economy 高峰 input 实时值 $0.3 与 DATA-SPEC §12 快照 $0.24 不一致（以实时值为准，请人工复核）",
       "openkodo deepseek-v4.1-flash-economy 标准时段 cachedInput 实时值 $0.003 与 DATA-SPEC §12 快照 $0.0024 不一致（以实时值为准，请人工复核）",
       "openkodo deepseek-v4.1-flash-economy 高峰 cachedInput 实时值 $0.006 与 DATA-SPEC §12 快照 $0.0048 不一致（以实时值为准，请人工复核）",
       "openkodo deepseek-v4.1-flash-economy 标准时段 output 实时值 $0.6 与 DATA-SPEC §12 快照 $0.48 不一致（以实时值为准，请人工复核）",
       "openkodo deepseek-v4.1-flash-economy 高峰 output 实时值 $1.2 与 DATA-SPEC §12 快照 $0.96 不一致（以实时值为准，请人工复核）",
-      "openkodo Eco 套餐积分倍率实时值 5.9375× 与 DATA-SPEC §12 的 1.92× 不一致（以实时值为准）",
-      "opencode go HTML 解析失败：go 页限额锚点未命中（页面结构可能变了）（套餐档位沿用 seed）",
       "crowllm pricing 未找到 deepseek-ai/deepseek-v4.1-flash-1017",
-      "crowllm pricing 未找到 deepseek-v4.1-flash-1017:free",
-      "uncensoredlabs HTML 解析失败：JSON-LD 价格未命中（页面结构可能变了）（保留既有数据）"
+      "crowllm pricing 未找到 deepseek-v4.1-flash-1017:free"
     ]
   }
 }

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-27T10:00:27.979Z",
+  "generatedAt": "2026-12-28T11:07:54.566Z",
   "warnings": [
     "opencode models HTML 解析失败：models 页价格锚点未命中（页面结构可能变了）（保留既有数据）",
-    "uncensoredlabs HTML 解析失败：JSON-LD 价格未命中（页面结构可能变了）（保留既有数据）",
     "opencode go HTML 解析失败：go 页限额锚点未命中（页面结构可能变了）（套餐档位沿用 seed）",
+    "uncensoredlabs HTML 解析失败：JSON-LD 价格未命中（页面结构可能变了）（保留既有数据）",
     "openkodo deepseek-v4.1-flash-economy 标准时段 input 实时值 $0.15 与 DATA-SPEC §12 快照 $0.12 不一致（以实时值为准，请人工复核）",
     "openkodo deepseek-v4.1-flash-economy 高峰 input 实时值 $0.3 与 DATA-SPEC §12 快照 $0.24 不一致（以实时值为准，请人工复核）",
     "openkodo deepseek-v4.1-flash-economy 标准时段 cachedInput 实时值 $0.003 与 DATA-SPEC §12 快照 $0.0024 不一致（以实时值为准，请人工复核）",
